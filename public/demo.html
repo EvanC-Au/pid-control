@@ -1,0 +1,70 @@
+<html>
+
+<head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Mukta:wght@200;500&family=Pixelify+Sans:wght@400..700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            background-color: black;
+            margin: 0;
+            padding: 0;
+            perspective: 0px;
+        }
+
+        @keyframes horiz-scroll {
+            0%,
+            50% {
+                transform: translate(0, 0);
+            }
+            90%,
+            100% {
+                transform: translate(-155px, 0);
+            }
+        }
+
+
+        @keyframes vert-scroll {
+
+            20%,
+            100% {
+                transform: translate(300px, 0);
+            }
+        }
+
+        .in {
+            position: relative;
+            animation-name: vert-scroll;
+            animation-duration: 1s;
+            animation-timing-function: linear;
+        }
+
+        .scroll {
+            perspective: 0px;
+            animation-name: horiz-scroll;
+            animation-duration: 12s;
+            animation-timing-function: linear;
+            
+            animation-iteration-count: infinite;
+        }
+
+        .line {
+            overflow: hidden;
+        }
+    </style>
+
+
+</head>
+
+<body>
+    <div class="line">
+        <img class="" src="/text/FLONDERS%20ST">
+    </div>
+    <div class="line">
+        <img class="scroll" src="/text/Stopping%20all%20except%20East%20Richmond">
+    </div>
+</body>
+
+</html>
