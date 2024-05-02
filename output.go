@@ -2,76 +2,83 @@ package main
 
 import (
 	"log"
+	"time"
 
-	//"go.bug.st/serial"
+	"go.bug.st/serial"
 
 	"github.com/jezek/xgb/xproto"
 
+	"image"
+	"image/color"
+
 	"github.com/jezek/xgbutil"
-	"github.com/jezek/xgbutil/xevent"
-	"github.com/jezek/xgbutil/xgraphics"
 )
+
+const WIDTH = 120
+const HEIGHT = 28
 
 func main() {
 
-	// mode := &serial.Mode{
-	// 	BaudRate: 115200,
-	// }
-	// port, err := serial.Open("/dev/ttyAMA3", mode)
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
+	mode := &serial.Mode{
+		BaudRate: 1000000,
+	}
+	port, err := serial.Open("/dev/ttyAMA3", mode)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	X, err := xgbutil.NewConnDisplay(":0")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	r, err := xproto.GetImage(X.Conn(), 0, 0, 0, 0, 0, 0, 0).Reply()
+	for range time.Tick(30 * time.Millisecond) {
+		r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xproto.Drawable(X.RootWin()), 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
 
-	if err != nil {
-		log.Fatal(err)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		img := image.NewRGBA(image.Rect(0, 0, WIDTH-1, HEIGHT-1))
+		img.Pix = r.Data
+		img.Stride = 480
+
+		var thisByte byte = 0
+		var allBytes [WIDTH * HEIGHT / 8]byte
+
+		i := 0 // Bit counter
+		j := 0 // Byte counter
+
+		for y := 0; y < HEIGHT; y++ {
+			for x := WIDTH - 1; x >= 0; x-- {
+				pixel := img.At(x, y)
+				grey := color.GrayModel.Convert(pixel)
+				yval, ok := grey.(color.Gray)
+				if !ok {
+					log.Fatalln("Pixel is not in RGBA")
+				}
+				if yval.Y > 99 {
+					thisByte++
+				}
+				if i < 7 {
+					thisByte <<= 1
+					i++
+				} else {
+					allBytes[j] = thisByte
+					thisByte = 0
+					i = 0
+					j++
+				}
+			}
+		}
+
+		n, err := port.Write(allBytes[:])
+		if err != nil {
+			log.Fatal(err)
+		}
+		_ = n
+		//	log.Printf("Sent %v bytes\n", n)
+
 	}
-
-	data := r.Data
-
-	// Use the "NewDrawable" constructor to create an xgraphics.Image value
-	// from a drawable. (Usually this is done with pixmaps, but drawables
-	// can also be windows.)
-	ximg, err := xgraphics.NewDrawable(X, xproto.Drawable(X.RootWin()))
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Shows the screenshot in a window.
-	ximg.XShowExtra("Screenshot", true)
-
-	//	If you'd like to save it as a png, use:
-	err = ximg.SavePng("screenshot.png")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	xevent.Main(X)
-
-	// n, err := port.Write([]byte("10,20,30\n\r"))
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// fmt.Printf("Sent %v bytes\n", n)
-
-	// buff := make([]byte, 100)
-	// for {
-	// 	n, err := port.Read(buff)
-	// 	if err != nil {
-	// 		log.Fatal(err)
-	// 		break
-	// 	}
-	// 	if n == 0 {
-	// 		fmt.Println("\nEOF")
-	// 		break
-	// 	}
-	// 	fmt.Printf("%v", string(buff[:n]))
-	// }
 
 }
