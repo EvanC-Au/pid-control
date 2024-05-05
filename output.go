@@ -1,23 +1,78 @@
 package main
 
 import (
-	"log"
-	"time"
-
-	"go.bug.st/serial"
-
-	"github.com/jezek/xgb/xproto"
-
+	"encoding/json"
 	"image"
 	"image/color"
+	"io"
+	"log"
+	"os"
+	"strconv"
+	"time"
 
+	"github.com/jezek/xgb/xproto"
 	"github.com/jezek/xgbutil"
+	"go.bug.st/serial"
 )
 
 const WIDTH = 120
 const HEIGHT = 28
 
+type Message struct {
+	Cmd  string
+	Data string
+}
+
+func cmdIn(X *xgbutil.XUtil, chFrame_ms chan<- time.Duration,
+	chThreshold chan<- uint8,
+	chXDrawable chan<- xproto.Drawable) {
+	var msgIn Message
+
+	dec := json.NewDecoder(os.Stdin)
+
+	for {
+		err := dec.Decode(&msgIn)
+		if err == io.EOF {
+			log.Println(msgIn)
+			return
+		}
+		if err != nil {
+			log.Println("Warn: ", err)
+			go cmdIn(X, chFrame_ms, chThreshold, chXDrawable)
+			return
+		}
+		//log.Println(msgIn)
+		if msgIn.Cmd == "frame_ms" {
+			i, err := strconv.ParseUint(msgIn.Data, 10, 64)
+			if err != nil {
+				log.Println("Warn:", err)
+			} else {
+				chFrame_ms <- time.Duration(i)
+			}
+		} else if msgIn.Cmd == "xid" {
+			i, err := strconv.ParseUint(msgIn.Data, 0, 32)
+			if err != nil {
+				log.Println("Warn:", err)
+			} else {
+				chXDrawable <- getDrawable(X, uint32(i))
+			}
+		} else if msgIn.Cmd == "threshold" {
+			log.Println("Ha")
+			i, err := strconv.ParseUint(msgIn.Data, 10, 8)
+			if err != nil {
+				log.Println("Warn:", err)
+			} else {
+				log.Println("HaHa")
+				chThreshold <- uint8(i)
+			}
+		}
+	}
+}
+
 func main() {
+
+	var frame_ms time.Duration = 30
+	var threshold uint8 = 128
 
 	mode := &serial.Mode{
 		BaudRate: 1000000,
@@ -32,8 +87,37 @@ func main() {
 		log.Fatal(err)
 	}
 
-	for range time.Tick(30 * time.Millisecond) {
-		r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xproto.Drawable(X.RootWin()), 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
+	var xdrawable xproto.Drawable = getDrawable(X, 0)
+
+	cFrame_ms := make(chan time.Duration, 10)
+	cThreshold := make(chan uint8, 10)
+	cXDrawable := make(chan xproto.Drawable, 10)
+
+	go cmdIn(X, cFrame_ms, cThreshold, cXDrawable)
+	go outputLoop(X, port, frame_ms, threshold, xdrawable, cFrame_ms, cThreshold, cXDrawable)
+
+}
+
+func outputLoop(X *xgbutil.XUtil, port serial.Port, frame_ms time.Duration, threshold uint8, xdrawable xproto.Drawable,
+	cFrame_ms <-chan time.Duration,
+	cThreshold <-chan uint8,
+	cXDrawable <-chan xproto.Drawable) {
+	for range time.Tick(frame_ms * time.Millisecond) {
+
+		for len(cFrame_ms) > 0 {
+			frame_ms = <-cFrame_ms
+			log.Println("frame_ms", frame_ms)
+		}
+		for len(cThreshold) > 0 {
+			threshold = <-cThreshold
+			log.Println("threshold", threshold)
+		}
+		for len(cXDrawable) > 0 {
+			xdrawable = <-cXDrawable
+			log.Println("xdrawable", xdrawable)
+		}
+
+		r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
 
 		if err != nil {
 			log.Fatal(err)
@@ -57,7 +141,7 @@ func main() {
 				if !ok {
 					log.Fatalln("Pixel is not in RGBA")
 				}
-				if yval.Y > 99 {
+				if yval.Y > threshold {
 					thisByte++
 				}
 				if i < 7 {
@@ -77,8 +161,13 @@ func main() {
 			log.Fatal(err)
 		}
 		_ = n
-		//	log.Printf("Sent %v bytes\n", n)
-
 	}
+}
 
+func getDrawable(X *xgbutil.XUtil, xid uint32) xproto.Drawable {
+	if xid > 0 {
+		return xproto.Drawable(xid)
+	} else {
+		return xproto.Drawable(X.RootWin())
+	}
 }
