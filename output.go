@@ -107,14 +107,15 @@ func main() {
 				for len(cFrame_ms) > 0 {
 					frame_ms := <-cFrame_ms
 					ticker.Reset(frame_ms * time.Millisecond)
+					log.Println("Set frame duration:", threshold)
 				}
 				for len(cThreshold) > 0 {
 					threshold = <-cThreshold
-					log.Println("threshold", threshold)
+					log.Println("Set threshold:", threshold)
 				}
 				for len(cXDrawable) > 0 {
 					xdrawable = <-cXDrawable
-					log.Println("xdrawable", xdrawable)
+					log.Println("Set XWindow:", xdrawable)
 				}
 
 				r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
