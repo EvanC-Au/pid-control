@@ -45,7 +45,6 @@ func cmdIn(X *xgbutil.XUtil, chFrame_ms chan<- time.Duration,
 			go cmdIn(X, chFrame_ms, chThreshold, chXDrawable)
 			return
 		}
-		//log.Println(msgIn)
 		if msgIn.Cmd == "frame_ms" {
 			i, err := strconv.ParseUint(msgIn.Data, 10, 64)
 			if err != nil {
@@ -61,12 +60,10 @@ func cmdIn(X *xgbutil.XUtil, chFrame_ms chan<- time.Duration,
 				chXDrawable <- getDrawable(X, uint32(i))
 			}
 		} else if msgIn.Cmd == "threshold" {
-			log.Println("Ha")
 			i, err := strconv.ParseUint(msgIn.Data, 10, 8)
 			if err != nil {
 				log.Println("Warn:", err)
 			} else {
-				log.Println("HaHa")
 				chThreshold <- uint8(i)
 			}
 		}
@@ -142,7 +139,7 @@ func main() {
 						grey := color.GrayModel.Convert(pixel)
 						yval, ok := grey.(color.Gray)
 						if !ok {
-							log.Fatalln("Pixel is not in RGBA")
+							log.Println("Warn: Pixel is not in RGBA")
 						}
 						if yval.Y > threshold {
 							thisByte++
