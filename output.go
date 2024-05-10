@@ -107,7 +107,7 @@ func main() {
 				for len(cFrame_ms) > 0 {
 					frame_ms := <-cFrame_ms
 					ticker.Reset(frame_ms * time.Millisecond)
-					log.Println("Set frame duration:", threshold)
+					log.Println("Set frame duration:", frame_ms)
 				}
 				for len(cThreshold) > 0 {
 					threshold = <-cThreshold
