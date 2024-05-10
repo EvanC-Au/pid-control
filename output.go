@@ -94,14 +94,7 @@ func main() {
 	cXDrawable := make(chan xproto.Drawable, 10)
 
 	go cmdIn(X, cFrame_ms, cThreshold, cXDrawable)
-	go outputLoop(X, port, frame_ms, threshold, xdrawable, cFrame_ms, cThreshold, cXDrawable)
 
-}
-
-func outputLoop(X *xgbutil.XUtil, port serial.Port, frame_ms time.Duration, threshold uint8, xdrawable xproto.Drawable,
-	cFrame_ms <-chan time.Duration,
-	cThreshold <-chan uint8,
-	cXDrawable <-chan xproto.Drawable) {
 	for range time.Tick(frame_ms * time.Millisecond) {
 
 		for len(cFrame_ms) > 0 {
@@ -162,6 +155,7 @@ func outputLoop(X *xgbutil.XUtil, port serial.Port, frame_ms time.Duration, thre
 		}
 		_ = n
 	}
+
 }
 
 func getDrawable(X *xgbutil.XUtil, xid uint32) xproto.Drawable {
