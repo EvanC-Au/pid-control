@@ -7,7 +7,9 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/jezek/xgb/xproto"
@@ -17,6 +19,8 @@ import (
 
 const WIDTH = 120
 const HEIGHT = 28
+const DEF_FRAME_MS = 30
+const DEF_THRESHOLD = 128
 
 type Message struct {
 	Cmd  string
@@ -71,7 +75,6 @@ func cmdIn(X *xgbutil.XUtil, chFrame_ms chan<- time.Duration,
 
 func main() {
 
-	var frame_ms time.Duration = 30
 	var threshold uint8 = 128
 
 	mode := &serial.Mode{
@@ -95,67 +98,79 @@ func main() {
 
 	go cmdIn(X, cFrame_ms, cThreshold, cXDrawable)
 
-	for range time.Tick(frame_ms * time.Millisecond) {
+	ticker := time.NewTicker(DEF_FRAME_MS * time.Millisecond)
+	quitChannel := make(chan os.Signal, 1)
+	signal.Notify(quitChannel, syscall.SIGINT, syscall.SIGTERM)
 
-		for len(cFrame_ms) > 0 {
-			frame_ms = <-cFrame_ms
-			log.Println("frame_ms", frame_ms)
-		}
-		for len(cThreshold) > 0 {
-			threshold = <-cThreshold
-			log.Println("threshold", threshold)
-		}
-		for len(cXDrawable) > 0 {
-			xdrawable = <-cXDrawable
-			log.Println("xdrawable", xdrawable)
-		}
+	go func() {
+		for {
+			select {
+			case <-ticker.C:
 
-		r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
-
-		if err != nil {
-			log.Fatal(err)
-		}
-
-		img := image.NewRGBA(image.Rect(0, 0, WIDTH-1, HEIGHT-1))
-		img.Pix = r.Data
-		img.Stride = 480
-
-		var thisByte byte = 0
-		var allBytes [WIDTH * HEIGHT / 8]byte
-
-		i := 0 // Bit counter
-		j := 0 // Byte counter
-
-		for y := 0; y < HEIGHT; y++ {
-			for x := WIDTH - 1; x >= 0; x-- {
-				pixel := img.At(x, y)
-				grey := color.GrayModel.Convert(pixel)
-				yval, ok := grey.(color.Gray)
-				if !ok {
-					log.Fatalln("Pixel is not in RGBA")
+				for len(cFrame_ms) > 0 {
+					frame_ms := <-cFrame_ms
+					ticker.Reset(frame_ms * time.Millisecond)
 				}
-				if yval.Y > threshold {
-					thisByte++
+				for len(cThreshold) > 0 {
+					threshold = <-cThreshold
+					log.Println("threshold", threshold)
 				}
-				if i < 7 {
-					thisByte <<= 1
-					i++
-				} else {
-					allBytes[j] = thisByte
-					thisByte = 0
-					i = 0
-					j++
+				for len(cXDrawable) > 0 {
+					xdrawable = <-cXDrawable
+					log.Println("xdrawable", xdrawable)
 				}
+
+				r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
+
+				if err != nil {
+					log.Fatal(err)
+				}
+
+				img := image.NewRGBA(image.Rect(0, 0, WIDTH-1, HEIGHT-1))
+				img.Pix = r.Data
+				img.Stride = 480
+
+				var thisByte byte = 0
+				var allBytes [WIDTH * HEIGHT / 8]byte
+
+				i := 0 // Bit counter
+				j := 0 // Byte counter
+
+				for y := 0; y < HEIGHT; y++ {
+					for x := WIDTH - 1; x >= 0; x-- {
+						pixel := img.At(x, y)
+						grey := color.GrayModel.Convert(pixel)
+						yval, ok := grey.(color.Gray)
+						if !ok {
+							log.Fatalln("Pixel is not in RGBA")
+						}
+						if yval.Y > threshold {
+							thisByte++
+						}
+						if i < 7 {
+							thisByte <<= 1
+							i++
+						} else {
+							allBytes[j] = thisByte
+							thisByte = 0
+							i = 0
+							j++
+						}
+					}
+				}
+
+				n, err := port.Write(allBytes[:])
+				if err != nil {
+					log.Fatal(err)
+				}
+				_ = n
+			case <-quitChannel:
+				ticker.Stop()
+				return
 			}
 		}
-
-		n, err := port.Write(allBytes[:])
-		if err != nil {
-			log.Fatal(err)
-		}
-		_ = n
-	}
-
+	}()
+	<-quitChannel
 }
 
 func getDrawable(X *xgbutil.XUtil, xid uint32) xproto.Drawable {
