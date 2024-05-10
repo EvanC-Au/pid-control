@@ -118,7 +118,7 @@ func main() {
 					log.Println("Set XWindow:", xdrawable)
 				}
 
-				r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 300, 300, WIDTH, HEIGHT, 0xffffffff).Reply()
+				r, err := xproto.GetImage(X.Conn(), xproto.ImageFormatZPixmap, xdrawable, 0, 0, WIDTH, HEIGHT, 0xffffffff).Reply()
 
 				if err != nil {
 					log.Fatal(err)
