@@ -14,6 +14,7 @@
             perspective: 0px;
         }
 
+        /*
         @keyframes horiz-scroll {
             0%,
             50% {
@@ -41,30 +42,41 @@
             animation-timing-function: linear;
         }
 
-        .scroll {
+      .scroll {
             perspective: 0px;
             animation-name: horiz-scroll;
             animation-duration: 12s;
             animation-timing-function: linear;
             
             animation-iteration-count: infinite;
-        }
+        } */
 
         .line {
             overflow: hidden;
         }
     </style>
-
+    <script src="anime/lib/anime.min.js"></script>
 
 </head>
 
 <body>
     <div class="line">
-        <img class="" src="/text/FLONDERS%20ST">
+        <img class="" src="/text/4:20%20%20FLONDERS%20ST%20%20%20%20%20%20%2069">
     </div>
     <div class="line">
         <img class="scroll" src="/text/Stopping%20all%20except%20East%20Richmond">
     </div>
 </body>
+<script>
+    console.log("Stuff");
+    anime({
+        targets: '.scroll',
+        translateX: -300,
+        delay: 1000,
+        duration: 6000,
+        easing: 'linear',
+        loop: true
+    });
+</script>
 
 </html>
