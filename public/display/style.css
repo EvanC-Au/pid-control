@@ -27,3 +27,7 @@ body {
 #sideB {
     top: 15px
 }
+
+.plainline {
+    display: block;
+}
