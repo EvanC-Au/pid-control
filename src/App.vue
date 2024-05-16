@@ -1,13 +1,64 @@
 <template>
   <v-app>
     <v-main>
-      <HelloWorld />
+      <v-app-bar :elevation="2" color="primary">
+    <v-app-bar-title>PID Controller</v-app-bar-title>
+    <v-btn icon>
+          <v-icon>mdi-link</v-icon>
+        </v-btn>
+       
+    <v-btn icon>
+          <v-icon>mdi-content-save</v-icon>
+        </v-btn>
+
+        <v-btn icon>
+          <v-icon>mdi-dots-vertical</v-icon>
+          <v-menu activator="parent">
+        <v-list>
+          <v-list-item>
+            <v-list-item-title>Cancel</v-list-item-title>
+          </v-list-item>
+          <v-list-item>
+            <v-list-item-title>Reboot Controller</v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-menu>
+        </v-btn>
+
+  
+</v-app-bar>
+      <v-card>
+    <v-tabs
+      v-model="tab"
+      bg-color="primary"
+      fixed-tabs
+    >
+      <v-tab value="sidea">Side A</v-tab>
+      <v-tab value="sideb" disabled>Side B</v-tab>
+    </v-tabs>
+
+    <v-card-text>
+      <v-tabs-window v-model="tab">
+        <v-tabs-window-item value="sidea">
+          <Side />
+        </v-tabs-window-item>
+
+        <v-tabs-window-item value="sideb">
+          Side B
+        </v-tabs-window-item>
+      </v-tabs-window>
+    </v-card-text>
+  </v-card>
     </v-main>
 
     <AppFooter />
   </v-app>
 </template>
 
-<script setup>
-  //
+<script>
+export default {
+  data: () => ({
+    tab: "sidea",
+  }),
+}
 </script>
