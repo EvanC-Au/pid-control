@@ -21,7 +21,7 @@ var state = {
 
 app.use(express.static('public'))
 
-app.ws('/wsstate', function(ws, req) {
+app.ws('/api/state', function(ws, req) {
 });
 var stateWSServ = expressWs.getWss('/wsstate');
 
