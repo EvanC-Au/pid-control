@@ -20,6 +20,11 @@ var state = {
 }
 
 app.use(express.static('public'))
+
+app.ws('/wsstate', function(ws, req) {
+});
+var stateWSServ = expressWs.getWss('/wsstate');
+
 app.get('/text/*', (req, res) => {
     res.set('Content-Type', 'image/x-png')
     renderImage(req.params[0], mptg, {
@@ -37,17 +42,28 @@ app.put('/api/state/mode', (req, res) => {
     // Expects request to /api/state/mode/a or .../b
     console.log(req);
     res.json(state)
+    updateState();
 });
 app.put('/api/state/link', (req, res) => {
     console.log(req);
     res.json(state)
+    updateState();
 });
 
 app.put('/api/state/data', (req, res) => {
     // Expects request to /api/state/mode/a/freetext (for example)
     console.log(req);
     res.json(state)
+    updateState();
 });
+
+
+function updateState() {
+    stateWSServ.clients.forEach(function (client) {
+        client.send.json(state)
+      });
+}
+
 
 app.listen(port, () => {
     console.log(`Example app listening on port ${port}`)
