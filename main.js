@@ -1,5 +1,6 @@
 const express = require('express')
 const app = express()
+var expressWs = require('express-ws')(app);
 const port = 3000
 const { fonts, renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
