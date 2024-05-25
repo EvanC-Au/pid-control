@@ -4,7 +4,7 @@ const port = 3000
 const { fonts, renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
 const modes = require('./modes.json');
-const prideMessages  = require('./pride.json');
+const prideMessages = require('./pride.json');
 
 var state = {
     'linked': true,
@@ -28,9 +28,25 @@ app.get('/text/*', (req, res) => {
     }).pipe(res);
 })
 
-app.get('/api/modes', (req, res) => {res.json(modes)});
-app.get('/api/pride', (req, res) => {res.json(prideMessages)});
-app.get('/api/state', (req, res) => {res.json(state)});
+app.get('/api/modes', (req, res) => { res.json(modes) });
+app.get('/api/pride', (req, res) => { res.json(prideMessages) });
+app.get('/api/state', (req, res) => { res.json(state) });
+
+app.put('/api/state/mode', (req, res) => {
+    // Expects request to /api/state/mode/a or .../b
+    console.log(req);
+    res.json(state)
+});
+app.put('/api/state/link', (req, res) => {
+    console.log(req);
+    res.json(state)
+});
+
+app.put('/api/state/data', (req, res) => {
+    // Expects request to /api/state/mode/a/freetext (for example)
+    console.log(req);
+    res.json(state)
+});
 
 app.listen(port, () => {
     console.log(`Example app listening on port ${port}`)
