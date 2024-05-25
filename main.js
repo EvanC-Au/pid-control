@@ -6,6 +6,11 @@ const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages  = require('./pride.json');
 
+var state = {
+    'mode': 'blank',
+    'data': []
+}
+
 app.use(express.static('public'))
 app.get('/text/*', (req, res) => {
     res.set('Content-Type', 'image/x-png')
@@ -15,6 +20,10 @@ app.get('/text/*', (req, res) => {
         scale: 1
     }).pipe(res);
 })
+
+app.get('/api/modes', (req, res) => {res.json(modes)});
+app.get('/api/pride', (req, res) => {res.json(prideMessages)});
+app.get('/api/state', (req, res) => {res.json(state)});
 
 app.listen(port, () => {
     console.log(`Example app listening on port ${port}`)

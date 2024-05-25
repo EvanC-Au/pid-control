@@ -1,37 +1,47 @@
 [
-{
-    "id":"freetext",
-    "view":"plaintext",
-    "name":"Free Text"
-},
-{
-    "id":"pridemsg",
-    "view":"plaintext",
-    "name":"PRIDE Fixed Message"
-},
-{
-    "id":"metropid",
-    "view":"metropid",
-    "name":"Metro Platform PID"
-},
-{
-    "id":"smartbus",
-    "view":"smartbus",
-    "name":"Smartbus PID"
-},
-{
-    "id":"vlinepid",
-    "view":"vlinepid",
-    "name":"V/Line PID"
-},
-{
-    "id":"airport",
-    "view":"airport",
-    "name":"Airport FID"
-},
-{
-    "id":"astley",
-    "view":"astley",
-    "name":"Never Gonne Give You Up"
-}
+    {
+        "id": "blank",
+        "view": "plaintext",
+        "name": "Blank"
+    },
+    {
+        "id": "ip",
+        "view": "plaintext",
+        "name": "IP Address"
+    },    
+    {
+        "id": "freetext",
+        "view": "plaintext",
+        "name": "Free Text"
+    },
+    {
+        "id": "pridemsg",
+        "view": "plaintext",
+        "name": "PRIDE Fixed Message"
+    },
+    {
+        "id": "metropid",
+        "view": "metropid",
+        "name": "Metro Platform PID"
+    },
+    {
+        "id": "smartbus",
+        "view": "smartbus",
+        "name": "Smartbus PID"
+    },
+    {
+        "id": "vlinepid",
+        "view": "vlinepid",
+        "name": "V/Line PID"
+    },
+    {
+        "id": "airport",
+        "view": "airport",
+        "name": "Airport FID"
+    },
+    {
+        "id": "astley",
+        "view": "astley",
+        "name": "Never Gonne Give You Up"
+    }
 ]
