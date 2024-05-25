@@ -1,64 +1,83 @@
+<script setup>
+  import { provide, ref, inject, onMounted } from 'vue'
+
+  const axios = inject('axios')  // inject axios
+
+  const tab = ref("sidea");
+  const modes = ref();
+  const prideMessages = ref([0]);
+
+  provide('modes', modes);
+  provide('prideMessages', prideMessages);
+
+  function loadStatics() {
+      axios.get('/api/modes').then((response) => {
+     //   console.log(modes);
+        modes.value = response.data;
+    //    console.log(modes.value);
+      });
+      axios.get('/api/pride').then((response) => {
+   //  //   console.log(response);
+        prideMessages.value = response.data;;
+      })
+    }
+
+    onMounted(() => {
+      loadStatics();
+    });
+
+</script>
+
 <template>
   <v-app>
     <v-main>
       <v-app-bar :elevation="2" color="primary">
-    <v-app-bar-title>PID Controller</v-app-bar-title>
-    <v-btn icon>
+        <v-app-bar-title>PID Controller</v-app-bar-title>
+        <v-btn icon>
           <v-icon>mdi-link</v-icon>
         </v-btn>
-       
-    <v-btn icon>
+
+        <v-btn icon>
           <v-icon>mdi-content-save</v-icon>
         </v-btn>
 
         <v-btn icon>
           <v-icon>mdi-dots-vertical</v-icon>
           <v-menu activator="parent">
-        <v-list>
-          <v-list-item>
-            <v-list-item-title>Cancel</v-list-item-title>
-          </v-list-item>
-          <v-list-item>
-            <v-list-item-title>Reboot Controller</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+            <v-list>
+              <v-list-item>
+                <v-list-item-title>Cancel</v-list-item-title>
+              </v-list-item>
+              <v-list-item>
+                <v-list-item-title>Reboot Controller</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
         </v-btn>
 
-  
-</v-app-bar>
+
+      </v-app-bar>
       <v-card>
-    <v-tabs
-      v-model="tab"
-      bg-color="primary"
-      fixed-tabs
-    >
-      <v-tab value="sidea">Side A</v-tab>
-      <v-tab value="sideb" disabled>Side B</v-tab>
-    </v-tabs>
+        <v-tabs v-model="tab" bg-color="primary" fixed-tabs>
+          <v-tab value="sidea">Side A</v-tab>
+          <v-tab value="sideb" disabled>Side B</v-tab>
+        </v-tabs>
 
-    <v-card-text>
-      <v-tabs-window v-model="tab">
-        <v-tabs-window-item value="sidea">
-          <Side />
-        </v-tabs-window-item>
+        <v-card-text>
+          <v-tabs-window v-model="tab">
+            <v-tabs-window-item value="sidea">
+              <Side />
+            </v-tabs-window-item>
 
-        <v-tabs-window-item value="sideb">
-          Side B
-        </v-tabs-window-item>
-      </v-tabs-window>
-    </v-card-text>
-  </v-card>
+            <v-tabs-window-item value="sideb">
+              Side B
+            </v-tabs-window-item>
+          </v-tabs-window>
+        </v-card-text>
+      </v-card>
     </v-main>
 
     <AppFooter />
   </v-app>
 </template>
 
-<script>
-export default {
-  data: () => ({
-    tab: "sidea",
-  }),
-}
-</script>
