@@ -60,7 +60,7 @@ app.put('/api/state/data', (req, res) => {
 
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
-        client.send.json(state)
+        client.send(JSON.stringify(state))
       });
 }
 
