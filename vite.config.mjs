@@ -48,6 +48,10 @@ export default defineConfig({
       // with options: http://localhost:5173/api/bar-> http://jsonplaceholder.typicode.com/bar
       '/api': {
         target: 'http://pid.local:3000',
+      },
+      '/api/state': {
+        target: 'ws://pid.local:3000',
+        ws: true,
       }
     }
   },
