@@ -44,5 +44,11 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+    proxy: {
+      // with options: http://localhost:5173/api/bar-> http://jsonplaceholder.typicode.com/bar
+      '/api': {
+        target: 'http://pid.local:3000',
+      }
+    }
   },
 })
