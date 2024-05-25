@@ -7,8 +7,15 @@ const modes = require('./modes.json');
 const prideMessages  = require('./pride.json');
 
 var state = {
-    'mode': 'blank',
-    'data': []
+    'linked': true,
+    'sideA': {
+        'modeA': 'blank',
+        'data': []
+    },
+    'sideB': {
+        'mode': 'blank',
+        'data': []
+    }
 }
 
 app.use(express.static('public'))
