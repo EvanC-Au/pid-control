@@ -10,12 +10,12 @@ const prideMessages = require('./pride.json');
 var state = {
     'linked': true,
     'sideA': {
-        'modeA': 'blank',
-        'data': []
+        'mode': 'blank',
+        'data': {}
     },
     'sideB': {
         'mode': 'blank',
-        'data': []
+        'data': {}
     }
 }
 
