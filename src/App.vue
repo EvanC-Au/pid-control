@@ -66,11 +66,11 @@
         <v-card-text>
           <v-tabs-window v-model="tab">
             <v-tabs-window-item value="sidea">
-              <Side />
+              <Side :side-state="state.sideA" />
             </v-tabs-window-item>
 
             <v-tabs-window-item value="sideb">
-              Side B
+              <Side :side-state="state.sideB" />
             </v-tabs-window-item>
           </v-tabs-window>
         </v-card-text>
