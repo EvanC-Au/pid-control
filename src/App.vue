@@ -1,30 +1,55 @@
 <script setup>
-  import { provide, ref, inject, onMounted } from 'vue'
+import { provide, ref, inject, onMounted } from 'vue'
 
-  const axios = inject('axios')  // inject axios
+const axios = inject('axios')  // inject axios
 
-  const tab = ref("sidea");
-  const modes = ref();
-  const prideMessages = ref([0]);
+const tab = ref("sidea");
+const modes = ref();
+const prideMessages = ref([0]);
+const state = ref({ 'linked': true, 'sideA': {}, 'sideB': {} });
 
-  provide('modes', modes);
-  provide('prideMessages', prideMessages);
+provide('modes', modes);
+provide('prideMessages', prideMessages);
+provide('state', state);
 
-  function loadStatics() {
-      axios.get('/api/modes').then((response) => {
-     //   console.log(modes);
-        modes.value = response.data;
-    //    console.log(modes.value);
-      });
-      axios.get('/api/pride').then((response) => {
-   //  //   console.log(response);
-        prideMessages.value = response.data;;
-      })
+function loadStatics() {
+  axios.get('/api/modes').then((response) => {
+    modes.value = response.data;
+  });
+  axios.get('/api/pride').then((response) => {
+    prideMessages.value = response.data;;
+  })
+}
+
+function getState() {
+  axios.get('/api/state').then((response) => {
+    state.value = response.data;
+  });
+}
+
+function setStateMode(modeA, modeB) {
+    axios.put('/api/state/modeA', modeA);
+    if (typeof modeB != "undefined") {
+      axios.put('/api/state/modeB', modeB);
     }
+}
 
-    onMounted(() => {
-      loadStatics();
-    });
+function setStateData(data) {
+  axios.put('/api/state/data', data);
+}
+
+function setStateLink(link) {
+  axios.put('/api/state/link', link);
+}
+
+function saveState() {
+  setStateLink(JSON.stringify(state.value.linked));
+}
+
+onMounted(() => {
+  loadStatics();
+  getState();
+});
 
 </script>
 
@@ -80,4 +105,3 @@
     <AppFooter />
   </v-app>
 </template>
-
