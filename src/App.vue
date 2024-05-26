@@ -33,12 +33,12 @@
     <v-main>
       <v-app-bar :elevation="2" color="primary">
         <v-app-bar-title>PID Controller</v-app-bar-title>
-        <v-btn icon>
-          <v-icon>mdi-link</v-icon>
-        </v-btn>
+        <div style="padding: 2% 20px 0 0">
+        <v-switch label="Link Sides" v-model="state.linked"></v-switch>
+      </div>
 
         <v-btn icon>
-          <v-icon>mdi-content-save</v-icon>
+          <v-icon @click="saveState">mdi-content-save</v-icon>
         </v-btn>
 
         <v-btn icon>
