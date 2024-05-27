@@ -66,5 +66,5 @@ function updateState() {
 
 
 app.listen(port, () => {
-    console.log(`Example app listening on port ${port}`)
+    console.log(`PID Controller server running on port ${port}`)
 })
