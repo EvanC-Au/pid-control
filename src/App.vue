@@ -27,23 +27,13 @@ function getState() {
   });
 }
 
-function setStateMode(modeA, modeB) {
-    axios.put('/api/state/modeA', modeA);
-    if (typeof modeB != "undefined") {
-      axios.put('/api/state/modeB', modeB);
-    }
-}
-
-function setStateData(data) {
-  axios.put('/api/state/data', data);
-}
-
-function setStateLink(link) {
-  axios.put('/api/state/link', link);
+function setState(stateUpdate) {
+  axios.put('/api/state', stateUpdate);
 }
 
 function saveState() {
-  setStateLink(JSON.stringify(state.value.linked));
+  setState({ 'linked': state.value.linked }
+  );
 }
 
 onMounted(() => {
@@ -59,8 +49,8 @@ onMounted(() => {
       <v-app-bar :elevation="2" color="primary">
         <v-app-bar-title>PID Controller</v-app-bar-title>
         <div style="padding: 2% 20px 0 0">
-        <v-switch label="Link Sides" v-model="state.linked"></v-switch>
-      </div>
+          <v-switch label="Link Sides" v-model="state.linked"></v-switch>
+        </div>
 
         <v-btn icon>
           <v-icon @click="saveState">mdi-content-save</v-icon>
