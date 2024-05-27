@@ -6,6 +6,7 @@ const { fonts, renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
+var _ = require('lodash');
 
 var state = {
     'linked': true,
@@ -19,6 +20,7 @@ var state = {
     }
 }
 
+app.use(express.json());
 app.use(express.static('public'))
 
 app.ws('/api/state', function(ws, req) {
@@ -38,25 +40,20 @@ app.get('/api/modes', (req, res) => { res.json(modes) });
 app.get('/api/pride', (req, res) => { res.json(prideMessages) });
 app.get('/api/state', (req, res) => { res.json(state) });
 
-app.put('/api/state/mode', (req, res) => {
-    // Expects request to /api/state/mode/a or .../b
-    console.log(req);
-    res.json(state)
-    updateState();
+app.put('/api/state', (req, res) => {
+    console.log(req.body);
+    let newState = {...state, ...req.body};
+    console.log("State", state);
+    console.log("NewState", newState);
+    if (!(_.isEqual(state, newState))) {
+        state = newState;
+        updateState();
+        console.log(state);
+    } else {
+        console.log("Same");
+    }
+    res.json(state);
 });
-app.put('/api/state/link', (req, res) => {
-    console.log(req);
-    res.json(state)
-    updateState();
-});
-
-app.put('/api/state/data', (req, res) => {
-    // Expects request to /api/state/mode/a/freetext (for example)
-    console.log(req);
-    res.json(state)
-    updateState();
-});
-
 
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
