@@ -3,8 +3,16 @@ import {inject} from 'vue'
 
 const modes = inject('modes')
 
-const props = defineProps(['sideState']);
 
+const model = defineModel(
+  {
+    type: Object,
+    default: {
+      "mode": "blank",
+      "data": {}
+    }
+  }
+);
 </script>
 
 <script>
@@ -23,11 +31,11 @@ export default defineComponent({
 
 <template>
 
-  <v-expansion-panels variant="accordion" v-model="sideState.mode">
+  <v-expansion-panels variant="accordion" v-model="model.mode">
     <v-expansion-panel v-for="(mode) in modes" :value="mode.id" :key="mode.id">
       <v-expansion-panel-title collapse-icon="mdi-radiobox-marked" expand-icon="mdi-radiobox-blank">{{
     mode.name }}</v-expansion-panel-title>
-      <component :is="mode.id"></component>
+      <component :is="mode.id" v-model="model.data[mode.id]"></component>
     </v-expansion-panel>
   </v-expansion-panels>
 </template>

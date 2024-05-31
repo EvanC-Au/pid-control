@@ -81,11 +81,11 @@ onMounted(() => {
         <v-card-text>
           <v-tabs-window v-model="tab">
             <v-tabs-window-item value="sidea">
-              <Side :side-state="state.sideA" />
+              <Side id="sidea" v-model="state.sideA" />
             </v-tabs-window-item>
 
             <v-tabs-window-item value="sideb">
-              <Side :side-state="state.sideB" />
+              <Side id="sideb" v-model="state.sideB" />
             </v-tabs-window-item>
           </v-tabs-window>
         </v-card-text>
