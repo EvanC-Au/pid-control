@@ -1,6 +1,5 @@
 <script setup>
-import { onMounted, ref, inject, watchEffect } from 'vue'
-import { capitalize } from 'lodash'
+import {inject} from 'vue'
 
 const modes = inject('modes')
 
