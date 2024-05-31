@@ -7,7 +7,17 @@ const axios = inject('axios')  // inject axios
 const tab = ref("sidea");
 const modes = ref();
 const prideMessages = ref([0]);
-const state = ref({ 'linked': true, 'sideA': {}, 'sideB': {} });
+const state = ref({
+  'linked': true,
+  'sideA': {
+    'mode': 'blank',
+    'data': {}
+  },
+  'sideB': {
+    'mode': 'blank',
+    'data': {}
+  }
+});
 
 provide('modes', modes);
 provide('prideMessages', prideMessages);
@@ -16,20 +26,27 @@ provide('state', state);
 function loadStatics() {
   axios.get('/api/modes').then((response) => {
     modes.value = response.data;
+
+    let dataTemplate = {};
+    modes.value.forEach((mode) => {
+      dataTemplate = _set(dataTemplate, mode.id, {});
+    });
+
+    _defaults(state.value.sideA.data, dataTemplate);
+    _defaults(state.value.sideB.data, dataTemplate);
+
   });
   axios.get('/api/pride').then((response) => {
     prideMessages.value = response.data;;
   })
+
+
 }
 
 function getState() {
   axios.get('/api/state').then((response) => {
-    state.value = response.data;
+    state.value = _merge(state.value, response.data);
   });
-}
-
-function setState(stateUpdate) {
-  axios.put('/api/state', stateUpdate);
 }
 
 function saveState() {
