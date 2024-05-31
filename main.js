@@ -22,6 +22,8 @@ var state = {
 
 app.use(express.json());
 app.use(express.static('public'))
+app.use('/lib/lodash',express.static('node_modules/lodash'))
+
 
 app.ws('/api/state', function(ws, req) {
 });
