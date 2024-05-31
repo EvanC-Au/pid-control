@@ -25,7 +25,7 @@ export default defineComponent({
 
   <v-expansion-panels variant="accordion" v-model="sideState.mode">
     <v-expansion-panel v-for="(mode) in modes" :value="mode.id" :key="mode.id">
-      <v-expansion-panel-title collapse-icon="mdi-checkbox-marked-outline" expand-icon="mdi-checkbox-blank-outline">{{
+      <v-expansion-panel-title collapse-icon="mdi-radiobox-marked" expand-icon="mdi-radiobox-blank">{{
     mode.name }}</v-expansion-panel-title>
       <component :is="mode.id"></component>
     </v-expansion-panel>
