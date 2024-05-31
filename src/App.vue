@@ -1,5 +1,6 @@
 <script setup>
 import { provide, ref, inject, onMounted } from 'vue'
+import { defaults as _defaults, set as _set, merge as _merge, pick as _pick } from 'lodash'
 
 const axios = inject('axios')  // inject axios
 
@@ -32,9 +33,19 @@ function setState(stateUpdate) {
 }
 
 function saveState() {
-  setState({ 'linked': state.value.linked }
-  );
+  let paths = [
+    'linked',
+    'sideA.mode',
+    'sideA.data.' + state.value.sideA.mode
+  ];
+
+  if (!state.value.linked) {
+    paths.push('sideB.mode');
+    paths.push('sideB.data.' + state.value.sideB.mode);
+  }
+  axios.put('/api/state', _pick(state.value, paths));
 }
+
 
 onMounted(() => {
   loadStatics();
