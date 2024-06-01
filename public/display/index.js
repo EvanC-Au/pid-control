@@ -8,6 +8,33 @@ async function getModes() {
     return modes;
 }
 
+async function loadView(view, side) {
+    const response = await fetch(`./views/${view}.html`);
+    const text = await response.text();
+    document.getElementById(side).innerHTML = text;
+}
+
+
+const load = {};
+const unload = {};
+
+load.blank = function (side, data) {
+    document.getElementById(side).innerHTML = "";
+};
+
+unload.blank = function (side) { };
+
+load.freetext = function (side, data) {
+    loadView('plaintext', side).then(() => {
+        const val1 = document.querySelector(`#${side} img.line1`)
+        val1.src = getTextURL(data.line1);
+        const val2 = document.querySelector(`#${side} img.line2`)
+        val2.src = getTextURL(data.line2);
+    });
+};
+
+unload.freetext = function (side) { };
+
 getModes().then((modes) => {
 
     const socket = new WebSocket(`ws://${window.location.host}/api/state`);
@@ -18,21 +45,7 @@ getModes().then((modes) => {
 
         var modeA = state.sideA.mode;
 
-        var route = `./views/${_.find(modes, {'id': modeA}).view}.html`;
-
-        async function loadRoute() {
-            const response = await fetch(route);
-            const text = await response.text();
-            document.getElementById("sideA").innerHTML = text;
-
-            const val1 = document.querySelector("#sideA img.line1")
-            val1.src = getTextURL(state.sideA.data[modeA].line1);
-            const val2 = document.querySelector("#sideA img.line2")
-            val2.src = getTextURL(state.sideA.data[modeA].line2);
-
-        }
-
-        loadRoute();
+        load[modeA]("sideA", state.sideA.data[modeA]);
 
     });
 });
