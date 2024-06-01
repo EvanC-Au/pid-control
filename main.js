@@ -1,3 +1,5 @@
+console.log("PID Controller starting...");
+console.log("");
 const express = require('express')
 const app = express()
 var expressWs = require('express-ws')(app);
@@ -43,16 +45,12 @@ app.get('/api/pride', (req, res) => { res.json(prideMessages) });
 app.get('/api/state', (req, res) => { res.json(state) });
 
 app.put('/api/state', (req, res) => {
-    console.log(req.body);
-    let newState = {...state, ...req.body};
-    console.log("State", state);
-    console.log("NewState", newState);
+    let newState = { ...state, ...req.body };
     if (!(_.isEqual(state, newState))) {
         state = newState;
         updateState();
-        console.log(state);
-    } else {
-        console.log("Same");
+        console.log("pid-serve:",
+            `Pushing updated state. Linked: ${state.linked} / Side A: ${state.sideA.mode} / Side B: ${state.sideB.mode}`)
     }
     res.json(state);
 });
@@ -60,10 +58,10 @@ app.put('/api/state', (req, res) => {
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
         client.send(JSON.stringify(state))
-      });
+    });
 }
 
 
 app.listen(port, () => {
-    console.log(`PID Controller server running on port ${port}`)
+    console.log(`pid-serve: Server running on port ${port}`)
 })
