@@ -1,5 +1,7 @@
 console.log("PID Controller starting...");
 console.log("");
+
+const { spawn } = require('child_process');
 const express = require('express')
 const app = express()
 var expressWs = require('express-ws')(app);
@@ -24,10 +26,10 @@ var state = {
 
 app.use(express.json());
 app.use(express.static('public'))
-app.use('/lib/lodash',express.static('node_modules/lodash'))
+app.use('/lib/lodash', express.static('node_modules/lodash'))
 
 
-app.ws('/api/state', function(ws, req) {
+app.ws('/api/state', function (ws, req) {
 });
 var stateWSServ = expressWs.getWss('/wsstate');
 
@@ -65,3 +67,49 @@ function updateState() {
 app.listen(port, () => {
     console.log(`pid-serve: Server running on port ${port}`)
 })
+
+
+
+const pidOutput = spawn('../pid-output/output');
+
+pidOutput.on('error', (err) => {
+    console.error('Failed to start pid-output', err);
+});
+
+pidOutput.stdout.on('data', (data) => {
+    console.log(`pid-output: ${data}`);
+});
+
+pidOutput.stderr.on('data', (data) => {
+    console.error(`pid-output: ${data}`);
+});
+
+pidOutput.on('close', (code) => {
+    console.log(`pid-output process exited with code ${code}`);
+});
+
+const chromium = spawn('chromium-browser',
+    ['--kiosk',
+        '--disable=gpu',
+        '--display=:0',
+        '--enable-logging=stderr',
+        'http://localhost:3000/display/']);
+
+chromium.on('error', (err) => {
+    console.error('Failed to start Chromium', err);
+});
+
+chromium.stdout.on('data', (data) => {
+    console.log(`Chromium: ${data}`);
+});
+
+chromium.stderr.on('data', (data) => {
+    if (data.includes("CONSOLE") || data.includes("Chrome version")) {
+        console.log(`Chromium: ${data}`);
+    }
+    
+});
+
+chromium.on('close', (code) => {
+    console.log(`Chromium exited with code ${code}`);
+}); 
