@@ -100,6 +100,7 @@ func main() {
 	signal.Notify(quitChannel, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
+		log.Println("pid-output running")
 		for {
 			select {
 			case <-ticker.C:
