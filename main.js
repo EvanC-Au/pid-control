@@ -11,6 +11,7 @@ const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
 var _ = require('lodash');
+const { kill } = require('process');
 
 var state = {
     'linked': true,
@@ -23,6 +24,70 @@ var state = {
         'data': {}
     }
 }
+
+app.listen(port, () => {
+    console.log(`pid-serve: Server running on port ${port}`)
+})
+
+
+const cmdPidOutput = '../pid-output/output';
+const cmdChromium = 'chromium-browser';
+const optChromium = ['--kiosk',
+    '--disable=gpu',
+    '--display=:0',
+    '--enable-logging=stderr',
+    'http://localhost:3000/display/']
+
+var killPidOutput = function () { };
+const spawnPidOutput = pidOutput => {
+    pidOutput.on('error', (err) => {
+        console.error('Failed to start pid-output', err);
+    });
+
+    pidOutput.stdout.on('data', (data) => {
+        console.log(`pid-output: ${data}`);
+    });
+
+    pidOutput.stderr.on('data', (data) => {
+        console.error(`pid-output: ${data}`);
+    });
+
+    pidOutput.on('close', (code) => {
+        console.log(`pid-output process exited with code ${code}`);
+        spawnPidOutput(spawn(cmdPidOutput));
+    });
+
+    killPidOutput = function () { pidOutput.kill() };
+}
+spawnPidOutput(spawn(cmdPidOutput));
+
+var killChromium = function () { };
+const spawnChromium = chromium => {
+
+    chromium.on('error', (err) => {
+        console.error('Failed to start Chromium', err);
+    });
+
+    chromium.stdout.on('data', (data) => {
+        console.log(`Chromium: ${data}`);
+    });
+
+    chromium.stderr.on('data', (data) => {
+        if (data.includes("CONSOLE") || data.includes("Chrome version")) {
+            console.log(`Chromium: ${data}`);
+        }
+
+    });
+
+    chromium.on('close', (code) => {
+        console.log(`Chromium exited with code ${code}`);
+        spawnChromium(spawn(cmdChromium, optChromium));
+    });
+
+    killChromium = function () { chromium.kill() };
+}
+spawnChromium(spawn(cmdChromium, optChromium));
+
 
 app.use(express.json());
 app.use(express.static('public'))
