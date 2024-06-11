@@ -119,7 +119,5 @@ onMounted(() => {
         </v-card-text>
       </v-card>
     </v-main>
-
-    <AppFooter />
   </v-app>
 </template>
