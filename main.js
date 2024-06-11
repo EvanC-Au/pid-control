@@ -1,7 +1,7 @@
 console.log("PID Controller starting...");
 console.log("");
 
-const { spawn } = require('child_process');
+const { spawn, exec } = require('child_process');
 const express = require('express')
 const app = express()
 var expressWs = require('express-ws')(app);
@@ -122,59 +122,22 @@ app.put('/api/state', (req, res) => {
     res.json(state);
 });
 
+app.get('/api/sys/reload', (req, res) => {
+    killChromium();
+    killPidOutput();
+    res.json("done");
+});      
+app.get('/api/sys/reboot', (req, res) => { 
+    exec('sudo /sbin/shutdown -r now', function (msg) { console.log(msg) });
+    res.json("Rebooting...")    
+ });  
+ app.get('/api/sys/shutdown', (req, res) => { 
+    exec('sudo /sbin/shutdown now', function (msg) { console.log(msg) });
+    res.json("Shutting down...")    
+ });  
+
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
         client.send(JSON.stringify(state))
     });
 }
-
-
-app.listen(port, () => {
-    console.log(`pid-serve: Server running on port ${port}`)
-})
-
-
-
-const pidOutput = spawn('../pid-output/output');
-
-pidOutput.on('error', (err) => {
-    console.error('Failed to start pid-output', err);
-});
-
-pidOutput.stdout.on('data', (data) => {
-    console.log(`pid-output: ${data}`);
-});
-
-pidOutput.stderr.on('data', (data) => {
-    console.error(`pid-output: ${data}`);
-});
-
-pidOutput.on('close', (code) => {
-    console.log(`pid-output process exited with code ${code}`);
-});
-
-const chromium = spawn('chromium-browser',
-    ['--kiosk',
-        '--disable=gpu',
-        '--display=:0',
-        '--enable-logging=stderr',
-        'http://localhost:3000/display/']);
-
-chromium.on('error', (err) => {
-    console.error('Failed to start Chromium', err);
-});
-
-chromium.stdout.on('data', (data) => {
-    console.log(`Chromium: ${data}`);
-});
-
-chromium.stderr.on('data', (data) => {
-    if (data.includes("CONSOLE") || data.includes("Chrome version")) {
-        console.log(`Chromium: ${data}`);
-    }
-    
-});
-
-chromium.on('close', (code) => {
-    console.log(`Chromium exited with code ${code}`);
-}); 
