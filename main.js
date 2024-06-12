@@ -13,6 +13,8 @@ const prideMessages = require('./pride.json');
 var _ = require('lodash');
 const { kill } = require('process');
 
+var shuttingDown = false;
+
 var state = {
     'linked': true,
     'sideA': {
@@ -81,7 +83,9 @@ const spawnChromium = chromium => {
 
     chromium.on('close', (code) => {
         console.log(`Chromium exited with code ${code}`);
-        spawnChromium(spawn(cmdChromium, optChromium));
+        if (!shuttingDown) {
+            spawnChromium(spawn(cmdChromium, optChromium));
+        }
     });
 
     killChromium = function () { chromium.kill() };
@@ -126,15 +130,21 @@ app.get('/api/sys/reload', (req, res) => {
     killChromium();
     killPidOutput();
     res.json("done");
-});      
-app.get('/api/sys/reboot', (req, res) => { 
-    exec('sudo /sbin/shutdown -r now', function (msg) { console.log(msg) });
-    res.json("Rebooting...")    
- });  
- app.get('/api/sys/shutdown', (req, res) => { 
-    exec('sudo /sbin/shutdown now', function (msg) { console.log(msg) });
-    res.json("Shutting down...")    
- });  
+});
+app.get('/api/sys/reboot', (req, res) => {
+    killChromium();
+    setTimeout(() => {
+        exec('sudo /sbin/shutdown -r now', function (msg) { console.log(msg) });
+    },500);
+    res.json("Rebooting...")
+});
+app.get('/api/sys/shutdown', (req, res) => {
+    killChromium();
+    setTimeout(() => {
+        exec('sudo /sbin/shutdown now', function (msg) { console.log(msg) });
+    },500);
+    res.json("Shutting down...")
+});
 
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
