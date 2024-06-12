@@ -14,6 +14,7 @@
     "express-vue": "^5.16.0",
     "express-ws": "^5.0.2",
     "imagescript": "^1.3.0",
+    "ip": "^2.0.1",
     "js-pixel-fonts": "^1.6.0",
     "lodash": "^4.17.21",
     "serialport": "^12.0.0",

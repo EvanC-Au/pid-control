@@ -12,6 +12,7 @@ const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
 var _ = require('lodash');
 const { kill } = require('process');
+var ip = require('ip');
 
 var shuttingDown = false;
 
@@ -114,6 +115,8 @@ app.get('/text/*', (req, res) => {
 app.get('/api/modes', (req, res) => { res.json(modes) });
 app.get('/api/pride', (req, res) => { res.json(prideMessages) });
 app.get('/api/state', (req, res) => { res.json(state) });
+
+app.get('/api/data/ip', (req, res) => { res.json(ip.address()) });
 
 app.put('/api/state', (req, res) => {
     let newState = { ...state, ...req.body };

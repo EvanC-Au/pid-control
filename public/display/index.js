@@ -14,6 +14,12 @@ async function loadView(view, side) {
     document.getElementById(side).innerHTML = text;
 }
 
+async function getIP() {
+    const res = await fetch('/api/data/ip');
+    const ip = await res.json();
+    return ip;
+}
+
 
 const load = {};
 const unload = {};
@@ -34,6 +40,20 @@ load.freetext = function (side, data) {
 };
 
 unload.freetext = function (side) { };
+
+load.ip = function (side, data) {
+    loadView('plaintext', side).then(() => {
+        const val1 = document.querySelector(`#${side} img.line1`)
+        val1.src = getTextURL("IP Address");
+        const val2 = document.querySelector(`#${side} img.line2`)
+        val2.src = getTextURL(" ");
+        getIP().then((ip) => {
+            val2.src = getTextURL(ip);
+        })
+    });
+};
+
+unload.ip = function (side) { };
 
 getModes().then((modes) => {
 
