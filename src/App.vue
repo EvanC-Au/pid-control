@@ -1,5 +1,5 @@
 <script setup>
-import { provide, ref, inject, onMounted } from 'vue'
+import { provide, ref, inject, onMounted, watchEffect} from 'vue'
 import { defaults as _defaults, set as _set, merge as _merge, pick as _pick } from 'lodash'
 
 const axios = inject('axios')  // inject axios
@@ -18,6 +18,9 @@ const state = ref({
     'data': {}
   }
 });
+
+const savePending = ref(false);
+const refreshPending = ref(false);
 
 provide('modes', modes);
 provide('prideMessages', prideMessages);
@@ -63,6 +66,11 @@ function saveState() {
   axios.put('/api/state', _pick(state.value, paths));
 }
 
+watchEffect(() => {
+  if (state.value.linked) {
+    tab.value="sidea";
+  }
+});
 
 onMounted(() => {
   loadStatics();
@@ -76,23 +84,29 @@ onMounted(() => {
     <v-main>
       <v-app-bar :elevation="2" color="primary">
         <v-app-bar-title>PID Controller</v-app-bar-title>
-        <div style="padding: 2% 20px 0 0">
-          <v-switch label="Link Sides" v-model="state.linked"></v-switch>
-        </div>
-
+        <v-btn stacked>
+          <v-badge dot color="orange" location="bottom end" v-model="refreshPending">
+          <v-icon @click="saveState">mdi-refresh</v-icon>
+          </v-badge>
+        </v-btn>
         <v-btn icon>
+          <v-badge dot color="orange" location="bottom end" v-model="savePending">
           <v-icon @click="saveState">mdi-content-save</v-icon>
+          </v-badge>
         </v-btn>
 
         <v-btn icon>
-          <v-icon>mdi-dots-vertical</v-icon>
+          <v-icon>mdi-cog</v-icon>
           <v-menu activator="parent">
             <v-list>
               <v-list-item>
-                <v-list-item-title>Cancel</v-list-item-title>
+                <v-list-item-title @click="axios.get('/api/sys/reload')">Reload Display</v-list-item-title>
               </v-list-item>
               <v-list-item>
-                <v-list-item-title>Reboot Controller</v-list-item-title>
+                <v-list-item-title @click="axios.get('/api/sys/reboot')">Reboot</v-list-item-title>
+              </v-list-item>
+              <v-list-item>
+                <v-list-item-title @click="axios.get('/api/sys/shutdown')">Shut Down</v-list-item-title>
               </v-list-item>
             </v-list>
           </v-menu>
@@ -102,8 +116,9 @@ onMounted(() => {
       </v-app-bar>
       <v-card>
         <v-tabs v-model="tab" bg-color="primary" fixed-tabs>
-          <v-tab value="sidea">Side A</v-tab>
-          <v-tab value="sideb" disabled>Side B</v-tab>
+          <v-tab value="sidea" ref="tabA">Side A</v-tab>
+          <v-checkbox false-icon="mdi-link-variant-off" true-icon="mdi-link-variant" title="Link sides" v-model="state.linked"></v-checkbox>
+          <v-tab value="sideb" :disabled="state.linked">Side B</v-tab>
         </v-tabs>
 
         <v-card-text>
