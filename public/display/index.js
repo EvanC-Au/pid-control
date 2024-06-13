@@ -27,6 +27,15 @@ async function getPride() {
 }
 
 
+function ifNotUndef(input) {
+    if (_.isUndefined(input)) {
+        return " ";
+    } else {
+        return input;
+    }
+}
+
+
 const load = {};
 const unload = {};
 
@@ -67,8 +76,8 @@ load.pridemsg = function (side, data) {
         const val2 = document.querySelector(`#${side} img.line2`)
         getPride().then((messages) => {
             let msg = _.find(messages,{'id': data.msgid});
-            val1.src = getTextURL(msg['1']);
-            val2.src = getTextURL(msg['2']);
+            val1.src = getTextURL(ifNotUndef(msg['1']));
+            val2.src = getTextURL(ifNotUndef(msg['2']));
         })
     });
 };
