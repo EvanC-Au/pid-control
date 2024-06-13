@@ -13,3 +13,19 @@
     color: orange;
 }
 
+.prideMsg {
+    user-select: none;
+    margin: 5px 0;
+}
+
+.prideLines {
+    margin: 0 10px;
+}
+
+.prideLines :first-child {
+    margin-top: 10px;
+}
+
+.prideLines :last-child {
+    margin-bottom: 10px;
+}

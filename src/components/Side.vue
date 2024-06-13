@@ -19,12 +19,14 @@ const model = defineModel(
 import { defineComponent } from 'vue'
 import blank from './blank.vue'
 import freetext from './freetext.vue'
+import pridemsg from './pridemsg.vue'
 
 
 export default defineComponent({
   components: {
     blank,
     freetext,
+    pridemsg,
   },
 });
 </script>
