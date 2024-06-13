@@ -3,7 +3,7 @@
 | blank     | Blank | Complete ✔️ |
 | ip    | IP Address | Implemented, need to deal with multiple IPs |
 | freetext | Free text | Implemented, consider limits and/or scrolling
-| pridemsg | PRIDE Fixed Message | |
+| pridemsg | PRIDE Fixed Message | Need to add scrolling, more messages|
 | metropid | Metro Platform PID | 
 | smartbus | Smartbus PID
 | vlinepid | V/Line PID

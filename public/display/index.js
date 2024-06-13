@@ -20,6 +20,12 @@ async function getIP() {
     return ip;
 }
 
+async function getPride() {
+    const res = await fetch('/api/pride');
+    const pride = await res.json();
+    return pride;   
+}
+
 
 const load = {};
 const unload = {};
@@ -54,6 +60,20 @@ load.ip = function (side, data) {
 };
 
 unload.ip = function (side) { };
+
+load.pridemsg = function (side, data) {
+    loadView('plaintext', side).then(() => {
+        const val1 = document.querySelector(`#${side} img.line1`)
+        const val2 = document.querySelector(`#${side} img.line2`)
+        getPride().then((messages) => {
+            let msg = _.find(messages,{'id': data.msgid});
+            val1.src = getTextURL(msg['1']);
+            val2.src = getTextURL(msg['2']);
+        })
+    });
+};
+
+unload.pridemsg = function (side) { };
 
 getModes().then((modes) => {
 
