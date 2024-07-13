@@ -147,16 +147,62 @@ app.get('/api/sys/reboot', (req, res) => {
     killChromium();
     setTimeout(() => {
         exec('sudo /sbin/shutdown -r now', function (msg) { console.log(msg) });
-    },500);
+    }, 500);
     res.json("Rebooting...")
 });
 app.get('/api/sys/shutdown', (req, res) => {
     killChromium();
     setTimeout(() => {
         exec('sudo /sbin/shutdown now', function (msg) { console.log(msg) });
-    },500);
+    }, 500);
     res.json("Shutting down...")
 });
+
+app.get('/api/ptv/stations/metro', (cReq, cRes) => {
+
+    async function getStations() {
+        const routes = await ptv.get("routes?route_types=0");
+        const stations = [];
+
+        await Promise.all(routes.data.routes.map(async (route) => {
+            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
+            routeStops.data.stops.forEach(function (thisStop) {
+                stations.push({id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/,"")});
+            })
+        }))
+
+        return _.sortedUniqBy(_.sortBy(stations,['name']),'id');
+    }
+    
+    getStations().then(stations => {
+        console.log(stations);
+        cRes.json(stations);
+    })
+});
+
+
+app.get('/api/ptv/stations/vline', (cReq, cRes) => {
+
+    async function getStations() {
+        const routes = await ptv.get("routes?route_types=3");
+        const stations = [];
+
+        await Promise.all(routes.data.routes.map(async (route) => {
+            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
+            routeStops.data.stops.forEach(function (thisStop) {
+                stations.push({id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/,"")});
+            })
+        }))
+
+        return _.sortedUniqBy(_.sortBy(stations,['name']),'id');
+    }
+    
+    getStations().then(stations => {
+        console.log(stations);
+        cRes.json(stations);
+    })
+});
+
 
 function updateState() {
     stateWSServ.clients.forEach(function (client) {
