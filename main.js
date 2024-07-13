@@ -3,6 +3,7 @@ console.log("");
 
 const { spawn, exec } = require('child_process');
 const express = require('express')
+const axios = require('axios').default;
 const app = express()
 var expressWs = require('express-ws')(app);
 const port = 3000
@@ -13,6 +14,14 @@ const prideMessages = require('./pride.json');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
+
+const ptv = axios.create({
+    baseURL: "https://apiproxy.evancottle.net/ptv/v3/",
+    auth: {
+        username: "dev",
+        password: "044483e7-e366-40aa-a9b8-caf5cb6e6997"
+    }
+});
 
 var shuttingDown = false;
 

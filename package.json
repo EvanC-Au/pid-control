@@ -9,6 +9,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "axios": "^1.7.2",
     "bmp-js": "^0.1.0",
     "express": "^4.19.2",
     "express-vue": "^5.16.0",
