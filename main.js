@@ -14,6 +14,8 @@ const prideMessages = require('./pride.json');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
+const date_fns = require('date-fns');
+const date_fns_tz = require('date-fns-tz');
 
 const ptv = axios.create({
     baseURL: "https://apiproxy.evancottle.net/ptv/v3/",
@@ -167,16 +169,104 @@ app.get('/api/ptv/stations/metro', (cReq, cRes) => {
         await Promise.all(routes.data.routes.map(async (route) => {
             routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
             routeStops.data.stops.forEach(function (thisStop) {
-                stations.push({id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/,"")});
+                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
             })
         }))
 
-        return _.sortedUniqBy(_.sortBy(stations,['name']),'id');
+        return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
     }
-    
+
     getStations().then(stations => {
-        console.log(stations);
         cRes.json(stations);
+    })
+});
+
+
+app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
+
+
+    async function getDeparture() {
+        const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}?expand=All`)).data;
+
+        const sortOrder = [
+            "ttd",
+            "scheduled_departure_utc",
+            "platform_number"
+        ]
+
+
+        let departures = _(ptvdata.departures).map(thisDep => {
+            if (thisDep.estimated_departure_utc == null) {
+                thisDep.estimated_departure_utc = thisDep.scheduled_departure_utc;
+            }
+            if (thisDep.at_platform) {
+                thisDep.ttd = 0;
+            } else {
+                thisDep.ttd = date_fns.differenceInMinutes(thisDep.estimated_departure_utc,
+                    Date.now(),
+                    { roundingMethod: "round" });
+            }
+            if (thisDep.ttd >= 0 && thisDep.platform_number) {
+                return thisDep;
+            } else {
+                return false;
+            }
+        }).filter(x => { return x }).sortBy(sortOrder)
+            .value();
+
+        let dep = {};
+
+
+        switch (cReq.params.filter) {
+            case "all":
+            case "":
+            case undefined:
+                // Filter out departures with no platform (these must be replacement buses, eww)
+                dep = _(departures).head();
+                break;
+            case "up":
+                // TODO: Filter direction somehow
+                dep = _(departures).head();
+                break;
+            case "down":
+                // TODO: Filter direction somehow
+                dep = _(departures).head();
+                break;
+            default:
+                // If you don't give valid platform numbers you just won't get any results
+                let plats = _(cReq.params.filter).split(",")
+                    .map(_.trim)
+                    .map(_.toUpper)
+                    .value();
+                dep = _(departures).filter(thisDep => {
+                    return _.includes(plats, thisDep.platform_number.toUpperCase())
+                }).head();
+
+        }
+
+        if (typeof dep == "undefined") {
+            dep = false;
+        } else {
+
+            //TODO: Handle "CITY LOOP" and implement replacement dictionary
+            dep.disp_destination = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
+            dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
+            dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
+
+
+            if (ptvdata.runs[dep.run_ref].express_stop_count == 0) {
+                dep.disp_detail = "Stops All Stations";
+            } else {
+                // TODO: stopping conditions... somehow
+                dep.disp_detail = dep.departure_note
+            }
+        }
+
+        return dep
+    }
+
+    getDeparture().then(dep => {
+        cRes.json(dep);
     })
 });
 
@@ -190,15 +280,14 @@ app.get('/api/ptv/stations/vline', (cReq, cRes) => {
         await Promise.all(routes.data.routes.map(async (route) => {
             routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
             routeStops.data.stops.forEach(function (thisStop) {
-                stations.push({id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/,"")});
+                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
             })
         }))
 
-        return _.sortedUniqBy(_.sortBy(stations,['name']),'id');
+        return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
     }
-    
+
     getStations().then(stations => {
-        console.log(stations);
         cRes.json(stations);
     })
 });

@@ -31,3 +31,7 @@ body {
 .plainline {
     display: block;
 }
+
+.abs {
+    position:absolute;
+}
