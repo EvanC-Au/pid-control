@@ -20,6 +20,7 @@ import { defineComponent } from 'vue'
 import blank from './blank.vue'
 import freetext from './freetext.vue'
 import pridemsg from './pridemsg.vue'
+import metropid from './metropid.vue'
 
 
 export default defineComponent({
@@ -27,6 +28,7 @@ export default defineComponent({
     blank,
     freetext,
     pridemsg,
+    metropid,
   },
 });
 </script>
