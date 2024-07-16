@@ -113,7 +113,6 @@ function metropid_refresh(side) {
 
     getDeparture(metropid_util[side].settings.station.id, metropid_util[side].filter).then((dep) => {
         let newDep = _.pick(dep,["disp_scheduled", "disp_destination", "disp_ttd", "disp_detail"]);
-        console.log(newDep);
         if (!(_.isEqual(metropid_util[side].currentDep, newDep))) {
             metropid_util[side].currentDep = newDep
             metropid_util[side].elem.sched.src = getBlankURL();
