@@ -95,47 +95,75 @@ unload.pridemsg = function (side) { };
 
 
 var metropid_util = {
-    settings: {},
-    elem: {},
-    interval: 0
+    sideA: {
+        settings: {},
+        elem: {},
+        interval: 0,
+        currentDep: {}
+    },
+    sideB: {
+        settings: {},
+        elem: {},
+        interval: 0,
+        currentDep: {}
+    }
 };
 
-function metropid_refresh() {
+function metropid_refresh(side) {
 
-    getDeparture(metropid_util.settings.station.id,metropid_util.filter).then((dep) => {
-        metropid_util.elem.sched.src = getTextURL(dep.disp_scheduled);
-        metropid_util.elem.dest.src = getTextURL(dep.disp_destination);
-        metropid_util.elem.ttd.src = getTextURL(dep.disp_ttd);
-        metropid_util.elem.desc.src = getTextURL(dep.disp_detail);
+    getDeparture(metropid_util[side].settings.station.id, metropid_util[side].filter).then((dep) => {
+        let newDep = _.pick(dep,["disp_scheduled", "disp_destination", "disp_ttd", "disp_detail"]);
+        console.log(newDep);
+        if (!(_.isEqual(metropid_util[side].currentDep, newDep))) {
+            metropid_util[side].currentDep = newDep
+            metropid_util[side].elem.sched.src = getBlankURL();
+            metropid_util[side].elem.dest.src = getBlankURL();
+            metropid_util[side].elem.ttd.src = getBlankURL();
+            metropid_util[side].elem.desc.src = getBlankURL();
+
+            anime({
+                targets: `#${side} .newscroll`,
+                keyframes: [
+                    {top: '8px', duration: 0},
+                    {top: 0, delay: 750, duration: 300, easing: 'steps(8)'}
+                  ],
+            });
+
+                metropid_util[side].elem.sched.src = getTextURL(dep.disp_scheduled);
+                metropid_util[side].elem.dest.src = getTextURL(dep.disp_destination);
+                metropid_util[side].elem.ttd.src = getTextURL(dep.disp_ttd);
+                metropid_util[side].elem.desc.src = getTextURL(dep.disp_detail);
+        }        
     })
 }
 
 load.metropid = function (side, data) {
-    metropid_util.settings = data;
+    metropid_util[side].settings = data;
     loadView('metropid', side).then(() => {
-        metropid_util.elem.sched = document.querySelector(`#${side} img.metropid_sched`)
-        metropid_util.elem.dest = document.querySelector(`#${side} img.metropid_dest`)
-        metropid_util.elem.ttd = document.querySelector(`#${side} img.metropid_ttd`)
-        metropid_util.elem.desc = document.querySelector(`#${side} img.metropid_desc`)
-        metropid_util.elem.sched.src = getTextURL(" ");
-        metropid_util.elem.dest.src = getTextURL(" ");
-        metropid_util.elem.ttd.src = getTextURL(" ");
-        metropid_util.elem.desc.src = getTextURL(" ");
+        metropid_util[side].elem.sched = document.querySelector(`#${side} img.metropid_sched`)
+        metropid_util[side].elem.dest = document.querySelector(`#${side} img.metropid_dest`)
+        metropid_util[side].elem.ttd = document.querySelector(`#${side} img.metropid_ttd`)
+        metropid_util[side].elem.desc = document.querySelector(`#${side} img.metropid_desc`)
+        metropid_util[side].elem.sched.src = getTextURL(" ");
+        metropid_util[side].elem.dest.src = getTextURL(" ");
+        metropid_util[side].elem.ttd.src = getTextURL(" ");
+        metropid_util[side].elem.desc.src = getTextURL(" ");
 
-        metropid_util.filter = metropid_util.settings.filter;
-        if (metropid_util.filter == "plat") {
-            metropid_util.filter = metropid_util.settings.plats;
+  
+        metropid_util[side].filter = metropid_util[side].settings.filter;
+        if (metropid_util[side].filter == "plat") {
+            metropid_util[side].filter = metropid_util[side].settings.plats;
         }
 
-        metropid_refresh();
+        metropid_refresh(side);
 
-        metropid_util.interval = setInterval(metropid_refresh,20000);
+        metropid_util[side].interval = setInterval(metropid_refresh, 20000, side);
 
     });
 };
 
-unload.metropid = function (side) { 
-    clearInterval(metropid_util.interval);
+unload.metropid = function (side) {
+    clearInterval(metropid_util[side].interval);
 };
 
 

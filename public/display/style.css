@@ -35,3 +35,17 @@ body {
 .abs {
     position:absolute;
 }
+
+.metropid_line {
+   /*position:absolute;*/
+    overflow: hidden;  
+    height: 7px;
+}
+
+.linecontainer {
+    display: flex;
+}
+
+.newscroll {
+    position: relative;
+}
