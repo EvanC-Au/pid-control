@@ -9,6 +9,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "animejs": "^3.2.2",
     "axios": "^1.7.2",
     "bmp-js": "^0.1.0",
     "date-fns": "^3.6.0",

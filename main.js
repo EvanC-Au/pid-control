@@ -108,6 +108,7 @@ spawnChromium(spawn(cmdChromium, optChromium));
 app.use(express.json());
 app.use(express.static('public'))
 app.use('/lib/lodash', express.static('node_modules/lodash'))
+app.use('/lib/anime', express.static('node_modules/animejs/lib'))
 
 
 app.ws('/api/state', function (ws, req) {
