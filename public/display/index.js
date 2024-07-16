@@ -2,6 +2,10 @@ function getTextURL(text) {
     return `/text/${encodeURI(text)}`;
 }
 
+function getBlankURL() {
+    return getTextURL(" ");
+}
+
 async function getModes() {
     const res = await fetch('/api/modes');
     const modes = await res.json();
@@ -23,7 +27,7 @@ async function getIP() {
 async function getPride() {
     const res = await fetch('/api/pride');
     const pride = await res.json();
-    return pride;   
+    return pride;
 }
 
 async function getDeparture(stopid, filter) {
@@ -80,7 +84,7 @@ load.pridemsg = function (side, data) {
         const val1 = document.querySelector(`#${side} img.line1`)
         const val2 = document.querySelector(`#${side} img.line2`)
         getPride().then((messages) => {
-            let msg = _.find(messages,{'id': data.msgid});
+            let msg = _.find(messages, { 'id': data.msgid });
             val1.src = getTextURL(ifNotUndef(msg['1']));
             val2.src = getTextURL(ifNotUndef(msg['2']));
         })
