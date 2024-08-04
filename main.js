@@ -75,6 +75,10 @@ const spawnPidOutput = pidOutput => {
 }
 spawnPidOutput(spawn(cmdPidOutput));
 
+function cleanChromium(cb) {
+    exec('rm -r ~/.config/chromium/', () => cb);
+}
+
 var killChromium = function () { };
 const spawnChromium = chromium => {
 
@@ -96,13 +100,13 @@ const spawnChromium = chromium => {
     chromium.on('close', (code) => {
         console.log(`Chromium exited with code ${code}`);
         if (!shuttingDown) {
-            spawnChromium(spawn(cmdChromium, optChromium));
+            cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
         }
     });
 
     killChromium = function () { chromium.kill() };
 }
-spawnChromium(spawn(cmdChromium, optChromium));
+cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
 
 
 app.use(express.json());
