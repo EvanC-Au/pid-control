@@ -109,6 +109,46 @@ const spawnChromium = chromium => {
 cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
 
 
+var ptvstatic_metrostations = []
+var ptvstatic_vlinestations = []
+
+async function getMetroStations() {
+    const routes = await ptv.get("routes?route_types=0");
+    const stations = [];
+
+    await Promise.all(routes.data.routes.map(async (route) => {
+        routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
+        routeStops.data.stops.forEach(function (thisStop) {
+            stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
+        })
+    }))
+
+    return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
+}
+
+getMetroStations().then(stations => {
+    ptvstatic_metrostations = stations;
+})
+
+async function getVlineStations() {
+    const routes = await ptv.get("routes?route_types=3");
+    const stations = [];
+
+    await Promise.all(routes.data.routes.map(async (route) => {
+        routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
+        routeStops.data.stops.forEach(function (thisStop) {
+            stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
+        })
+    }))
+
+    return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
+}
+
+getVlineStations().then(stations => {
+    ptvstatic_vlinestations = stations;
+})
+
+
 app.use(express.json());
 app.use(express.static('public'))
 app.use('/lib/lodash', express.static('node_modules/lodash'))
@@ -166,24 +206,7 @@ app.get('/api/sys/shutdown', (req, res) => {
 });
 
 app.get('/api/ptv/stations/metro', (cReq, cRes) => {
-
-    async function getStations() {
-        const routes = await ptv.get("routes?route_types=0");
-        const stations = [];
-
-        await Promise.all(routes.data.routes.map(async (route) => {
-            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
-            routeStops.data.stops.forEach(function (thisStop) {
-                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
-            })
-        }))
-
-        return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
-    }
-
-    getStations().then(stations => {
-        cRes.json(stations);
-    })
+    cRes.json(ptvstatic_metrostations);
 });
 
 
@@ -277,24 +300,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
 
 app.get('/api/ptv/stations/vline', (cReq, cRes) => {
-
-    async function getStations() {
-        const routes = await ptv.get("routes?route_types=3");
-        const stations = [];
-
-        await Promise.all(routes.data.routes.map(async (route) => {
-            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
-            routeStops.data.stops.forEach(function (thisStop) {
-                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
-            })
-        }))
-
-        return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
-    }
-
-    getStations().then(stations => {
-        cRes.json(stations);
-    })
+    cRes.json(ptvstatic_vlinestations);
 });
 
 
