@@ -109,8 +109,9 @@ const spawnChromium = chromium => {
 cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
 
 
-var ptvstatic_metrostations = []
-var ptvstatic_vlinestations = []
+var ptvstatic_metrostations = [];
+var ptvstatic_vlinestations = [];
+var ptvstatic_keyMetroStations = {};
 
 async function getMetroStations() {
     const routes = await ptv.get("routes?route_types=0");
@@ -128,6 +129,9 @@ async function getMetroStations() {
 
 getMetroStations().then(stations => {
     ptvstatic_metrostations = stations;
+    ptvstatic_keyMetroStations.fss = _.find(ptvstatic_metrostations, { "name": "Flinders Street" }).id;
+    ptvstatic_keyMetroStations.mce = _.find(ptvstatic_metrostations, { "name": "Melbourne Central" }).id;
+    ptvstatic_keyMetroStations.sss = _.find(ptvstatic_metrostations, { "name": "Southern Cross" }).id;
 })
 
 async function getVlineStations() {
@@ -277,12 +281,35 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
         } else {
 
             //TODO: Handle "CITY LOOP" and implement replacement dictionary
-            dep.disp_destination = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
+            let dest = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
+            let run = ptvdata.runs[dep.run_ref];    
+            switch (dest) {
+                case "PARLIAMENT":
+                case "FLAGSTAFF":
+                    // If the run goes via FSS, should show "FLINDERS STREET"
+                    if (_.some(run.departures, { "stop_id": ptvstatic_keyMetroStations.fss })) {
+                        dep.disp_destination = "FLINDERS STREET"
+                    } else {
+                        dep.disp_destination = dest;
+                    }
+                    break;
+                case "FLINDERS STREET":
+                case "SOUTHERN CROSS":
+                    // If the run includes a stop at MCE, should show "CITY LOOP"
+                    if (_.some(run.departures, { "stop_id": ptvstatic_keyMetroStations.mce })) {
+                        dep.disp_destination = "CITY LOOP"
+                    } else {
+                        dep.disp_destination = dest;
+                    }
+                    break;
+                default:
+                    dep.disp_destination = dest;
+            }
+            
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
-
-            if (ptvdata.runs[dep.run_ref].express_stop_count == 0) {
+            if (run.express_stop_count == 0) {
                 dep.disp_detail = "Stops All Stations";
             } else {
                 // TODO: stopping conditions... somehow
