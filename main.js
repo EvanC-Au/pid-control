@@ -169,8 +169,12 @@ app.ws('/api/state', function (ws, req) {
 var stateWSServ = expressWs.getWss('/wsstate');
 
 app.get('/text/*', (req, res) => {
+    let text = " ";
+    if (req.params[0] != "" && req.params[0] != undefined) {
+        text = req.params[0]
+    }
     res.set('Content-Type', 'image/x-png')
-    renderImage(req.params[0], mptg, {
+    renderImage(text, mptg, {
         background: [0, 0, 0, 255],
         foreground: [255, 255, 255],
         scale: 1
