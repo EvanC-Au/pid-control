@@ -18,7 +18,7 @@ const date_fns = require('date-fns');
 const date_fns_tz = require('date-fns-tz');
 
 const ptv = axios.create({
-    baseURL: "https://apiproxy.evancottle.net/ptv/v3/",
+    baseURL: "https://apiproxy-704718478359.us-central1.run.app/ptv/v3/",
     auth: {
         username: "dev",
         password: "044483e7-e366-40aa-a9b8-caf5cb6e6997"
