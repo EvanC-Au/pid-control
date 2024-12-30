@@ -114,7 +114,6 @@ var ptvstatic_vlinestations = [];
 var ptvstatic_keyMetroStations = {};
 
 async function getMetroStations() {
-    const routes = await ptv.get("routes?route_types=0");
     const stations = [];
     try {
         const routes = await ptv.get("routes?route_types=0");
