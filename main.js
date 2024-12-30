@@ -116,14 +116,19 @@ var ptvstatic_keyMetroStations = {};
 async function getMetroStations() {
     const routes = await ptv.get("routes?route_types=0");
     const stations = [];
+    try {
+        const routes = await ptv.get("routes?route_types=0");
 
-    await Promise.all(routes.data.routes.map(async (route) => {
-        routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
-        routeStops.data.stops.forEach(function (thisStop) {
-            stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
-        })
-    }))
 
+        await Promise.all(routes.data.routes.map(async (route) => {
+            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
+            routeStops.data.stops.forEach(function (thisStop) {
+                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
+            })
+        }))
+    } catch (e) {
+        console.error(e);
+    }
     return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
 }
 
