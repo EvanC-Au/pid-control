@@ -295,9 +295,9 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             switch (dest) {
                 case "PARLIAMENT":
                 case "FLAGSTAFF":
-                    // If the run goes via FSS, should show "FLINDERS STREET"
+                    // If the run goes via FSS, should show "FLINDERS ST"
                     if (_.some(run.departures, { "stop_id": ptvstatic_keyMetroStations.fss })) {
-                        dep.disp_destination = "FLINDERS STREET"
+                        dep.disp_destination = "FLINDERS ST"
                     } else {
                         dep.disp_destination = dest;
                     }
