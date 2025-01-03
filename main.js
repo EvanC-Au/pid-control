@@ -265,12 +265,27 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 dep = _(departures).head();
                 break;
             case "up":
-                // TODO: Filter direction somehow
-                dep = _(departures).head();
+                dep = _(departures).filter(thisDep => {
+                    try {
+                        if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "INBOUND") {
+                            return thisDep
+                        }
+                    } catch {
+                        // Return nothing
+                    }
+                }).head();
                 break;
             case "down":
-                // TODO: Filter direction somehow
-                dep = _(departures).head();
+
+                dep = _(departures).filter(thisDep => {
+                    try {
+                        if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "OUTBOUND") {
+                            return thisDep
+                        }
+                    } catch {
+                        // Return nothing
+                    }
+                }).head();
                 break;
             default:
                 // If you don't give valid platform numbers you just won't get any results
