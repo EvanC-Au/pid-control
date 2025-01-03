@@ -122,12 +122,11 @@ function metropid_refresh(side) {
 
             anime({
                 targets: `#${side} .newscroll`,
-                keyframes: [
-                    {top: '8px', duration: 0},
-                    {top: 0, delay: 750, duration: 300, easing: 'steps(8)'}
-                  ],
-            });
-
+                translateY: 8,
+                delay: 0,
+                duration: 0
+            })
+            if (dep) {
                 metropid_util[side].elem.sched.src = getTextURL(dep.disp_scheduled);
                 metropid_util[side].elem.dest.src = getTextURL(dep.disp_destination);
                 metropid_util[side].elem.ttd.src = getTextURL(dep.disp_ttd);
@@ -138,6 +137,12 @@ function metropid_refresh(side) {
                 metropid_util[side].elem.dest.src = getBlankURL();
                 metropid_util[side].elem.ttd.src = getBlankURL();
             }
+            anime({
+                targets: `#${side} .newscroll`,
+                translateY: 0,
+                delay: 750, duration: 300, easing: 'steps(8)'
+            })
+        }
     })
 }
 
