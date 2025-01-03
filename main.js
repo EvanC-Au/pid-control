@@ -305,12 +305,15 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
             //TODO: Handle "CITY LOOP" and implement replacement dictionary
             let dest = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
-            let run = ptvdata.runs[dep.run_ref];    
+            let run = ptvdata.runs[dep.run_ref]; 
+            
+            const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
+
             switch (dest) {
                 case "PARLIAMENT":
                 case "FLAGSTAFF":
                     // If the run goes via FSS, should show "FLINDERS ST"
-                    if (_.some(run.departures, { "stop_id": ptvstatic_keyMetroStations.fss })) {
+                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.fss })) {
                         dep.disp_destination = "FLINDERS ST"
                     } else {
                         dep.disp_destination = dest;
@@ -319,7 +322,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 case "FLINDERS STREET":
                 case "SOUTHERN CROSS":
                     // If the run includes a stop at MCE, should show "CITY LOOP"
-                    if (_.some(run.departures, { "stop_id": ptvstatic_keyMetroStations.mce })) {
+                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.mce })) {
                         dep.disp_destination = "CITY LOOP"
                     } else {
                         dep.disp_destination = dest;
