@@ -132,7 +132,12 @@ function metropid_refresh(side) {
                 metropid_util[side].elem.dest.src = getTextURL(dep.disp_destination);
                 metropid_util[side].elem.ttd.src = getTextURL(dep.disp_ttd);
                 metropid_util[side].elem.desc.src = getTextURL(dep.disp_detail);
-        }        
+            } else {
+                metropid_util[side].elem.sched.src = getTextURL("NO TRAINS DEPART");
+                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");
+                metropid_util[side].elem.dest.src = getBlankURL();
+                metropid_util[side].elem.ttd.src = getBlankURL();
+            }
     })
 }
 
