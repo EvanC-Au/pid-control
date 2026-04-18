@@ -11,6 +11,7 @@ const { fonts, renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
+const stationNameReplacements = require('./station-replacements.json');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -139,6 +140,8 @@ getMetroStations().then(stations => {
     ptvstatic_keyMetroStations.thl = _.find(ptvstatic_metrostations, { "name": "Town Hall" }).id;
 })
 
+
+
 async function getVlineStations() {
     const routes = await ptv.get("routes?route_types=3");
     const stations = [];
@@ -223,6 +226,7 @@ app.get('/api/ptv/stations/metro', (cReq, cRes) => {
 });
 
 
+
 app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
 
@@ -304,7 +308,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             dep = false;
         } else {
 
-            //TODO: Handle "CITY LOOP" and implement replacement dictionary
+            //TODO: Handle "CITY LOOP" 
             let dest = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
             let run = ptvdata.runs[dep.run_ref]; 
             
@@ -332,7 +336,8 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 default:
                     dep.disp_destination = dest;
             }
-            
+
+            dep.disp_destination = stationNameReplacements[dep.disp_destination] || dep.disp_destination;
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
