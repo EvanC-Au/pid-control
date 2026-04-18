@@ -44,6 +44,14 @@ function ifNotUndef(input) {
     }
 }
 
+descScrollTimeouts = {
+    sideA: null,
+    sideB: null
+};
+
+    
+
+
 function startDescScroll(side) {
     const img = metropid_util[side].elem.desc;
     const width = img.naturalWidth;
@@ -57,9 +65,9 @@ function startDescScroll(side) {
             duration: duration,
             easing: 'linear',
             complete: () => {
-                setTimeout(() => {
+                descScrollTimeouts[side] = setTimeout(() => {
                     anime.set(img, { translateX: 0 });
-                    startDescScroll(side);s
+                    startDescScroll(side);
                 }, 500);
             }
         });
@@ -142,6 +150,14 @@ function metropid_refresh(side) {
             metropid_util[side].elem.ttd.src = getBlankURL();
             metropid_util[side].elem.desc.src = getBlankURL();
 
+            // Tidy up description scroll - stop it and reset position, and clear timeout if it's waiting to restart
+            anime.remove({
+                targets: `#${side} .newscroll`
+            });
+            clearTimeout(descScrollTimeouts[side]);
+            metropid_util[side].elem.desc.style.transform = 'translateX(0px)';
+
+
             anime({
                 targets: `#${side} .newscroll`,
                 translateY: 8,
@@ -155,7 +171,7 @@ function metropid_refresh(side) {
                 metropid_util[side].elem.desc.src = getTextURL(dep.disp_detail);
             } else {
                 metropid_util[side].elem.sched.src = getTextURL("NO TRAINS DEPART");
-                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");
+                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");                
                 metropid_util[side].elem.dest.src = getBlankURL();
                 metropid_util[side].elem.ttd.src = getBlankURL();
             }
