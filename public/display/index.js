@@ -188,14 +188,24 @@ getModes().then((modes) => {
     socket.addEventListener("message", (event) => {
         console.log("Message from server ", event.data);
         var state = JSON.parse(event.data);
-
         var modeA = state.sideA.mode;
 
         if (currentMode.a != null && modeA != currentMode.a) {
-            unload[currentMode];
+            unload[currentMode.a]("sideA");
         }
 
         load[modeA]("sideA", state.sideA.data[modeA]);
+        currentMode.a = modeA;
+
+        var modeB = state.linked ? modeA : state.sideB.mode;
+        var modeBData = state.linked ? state.sideA.data[modeA] : state.sideB.data[modeB];
+
+        if (currentMode.b != null && modeB != currentMode.b) {
+            unload[currentMode.b]("sideB");
+        }
+
+        load[modeB]("sideB", modeBData);
+        currentMode.b = modeB;
 
     });
 });
