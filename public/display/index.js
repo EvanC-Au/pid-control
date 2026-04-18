@@ -44,6 +44,28 @@ function ifNotUndef(input) {
     }
 }
 
+function startDescScroll(side) {
+    const img = metropid_util[side].elem.desc;
+    const width = img.naturalWidth;
+    if (width <= 120) return;
+    setTimeout(() => {
+        anime.remove(img); // stop any existing animation
+        const duration = (width / 60) * 1000; // 60px/s speed, so 240px in 4s
+        anime({
+            targets: img,
+            translateX: -width,
+            duration: duration,
+            easing: 'linear',
+            complete: () => {
+                setTimeout(() => {
+                    anime.set(img, { translateX: 0 });
+                    startDescScroll(side);s
+                }, 500);
+            }
+        });
+    }, 3500);   // Wait 3.5 seconds before starting to scroll, to give people a chance to read before it starts moving.
+}
+
 
 const load = {};
 const unload = {};
@@ -140,8 +162,12 @@ function metropid_refresh(side) {
             anime({
                 targets: `#${side} .newscroll`,
                 translateY: 0,
-                delay: 750, duration: 300, easing: 'steps(8)'
+                delay: 750, duration: 300, easing: 'steps(8)',
+                complete: () => {
+                    startDescScroll(side);
+                }
             })
+            
         }
     })
 }
