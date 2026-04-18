@@ -30,7 +30,7 @@ var shuttingDown = false;
 var state = {
     'linked': true,
     'sideA': {
-        'mode': 'blank',
+        'mode': 'ip',
         'data': {}
     },
     'sideB': {
@@ -339,7 +339,8 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 dep.disp_detail = "Stops All Stations";
             } else {
                 // TODO: stopping conditions... somehow
-                dep.disp_detail = dep.departure_note
+
+                dep.disp_detail = "Doesn't stop all"
             }
         }
 

@@ -177,8 +177,8 @@ unload.metropid = function (side) {
 
 
 var currentMode = {
-    a: null,
-    b: null
+    a: 'ip',
+    b: 'blank'
 };
 
 getModes().then((modes) => {
@@ -200,5 +200,6 @@ getModes().then((modes) => {
     });
 });
 
-
+load.ip("sideA");   // Init with IP address on side A, as a test and to show something while waiting for the server to send the first state
+load.blank("sideB");
 console.log("pid-display loaded");
