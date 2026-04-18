@@ -229,6 +229,17 @@ app.get('/api/ptv/stations/metro', (cReq, cRes) => {
 
 app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
+    const getSingleSkip = (pattern) => {
+        if (!pattern || !pattern.departures || !Array.isArray(pattern.departures)) {
+            return null;
+        }
+        for (const departure of pattern.departures) {
+            if (departure.skipped_stops && departure.skipped_stops.length > 0) {
+                return departure.skipped_stops[0];
+            }
+        }
+        return null;
+    };
 
     async function getDeparture() {
         const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}?expand=All`)).data;
@@ -341,12 +352,21 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
+            const normaliseStopName = stop => {
+                const name = stop.stop_name || "";
+                if (!name) {
+                    const station = _.find(ptvstatic_metrostations, { id: stop.stop_id }) || _.find(ptvstatic_vlinestations, { id: stop.stop_id });
+                    return station ? station.name : `Stop ${stop.stop_id}`;
+                }
+                return name.replace(/ Station$/i, "");
+            };
+
             if (run.express_stop_count == 0) {
                 dep.disp_detail = "Stops All Stations";
-            } else {
-                // TODO: stopping conditions... somehow
-
-                dep.disp_detail = "Doesn't stop all"
+            } else if (run.express_stop_count === 1) {
+                dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
+            } else {  
+                
             }
         }
 
