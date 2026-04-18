@@ -242,6 +242,9 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
     };
 
     async function getDeparture() {
+        // TODO: Make this much more efficient for busy stations
+        // Also super slow early in the day
+        // Maybe we need to do some pre-processing on the proxy
         const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}?expand=All`)).data;
 
         const sortOrder = [
