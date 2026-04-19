@@ -33,8 +33,8 @@ axios.get('/api/ptv/stations/metro').then((response) => {
             auto-select-first="exact" v-model="model.station"></v-combobox>
         <v-radio-group inline v-model="model.filter">
             <v-radio label="All" value="all"></v-radio>
-            <v-radio label="Up" value="up"></v-radio>
-            <v-radio label="Down" value="down"></v-radio>
+       <!--     <v-radio label="Up" value="up"></v-radio>
+            <v-radio label="Down" value="down"></v-radio> -->
             <v-radio label="Platform(s)" value="plat"></v-radio>
         </v-radio-group>
         <v-text-field label="Platform(s)" clearable density="comfortable" 
