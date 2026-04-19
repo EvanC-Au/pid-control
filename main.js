@@ -242,9 +242,8 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
     };
 
     async function getDeparture() {
-        // TODO: Make this much more efficient for busy stations
-        // Also super slow early in the day
-        // Maybe we need to do some pre-processing on the proxy
+        // TODO: Stop calling expand, get the run details for only the relevant run
+        // This endpoint is pre-processed on the proxy
         const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}?expand=All`)).data;
 
         const sortOrder = [
@@ -253,25 +252,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             "platform_number"
         ]
 
-
-        let departures = _(ptvdata.departures).map(thisDep => {
-            if (thisDep.estimated_departure_utc == null) {
-                thisDep.estimated_departure_utc = thisDep.scheduled_departure_utc;
-            }
-            if (thisDep.at_platform) {
-                thisDep.ttd = 0;
-            } else {
-                thisDep.ttd = date_fns.differenceInMinutes(thisDep.estimated_departure_utc,
-                    Date.now(),
-                    { roundingMethod: "round" });
-            }
-            if (thisDep.ttd >= 0 && thisDep.platform_number) {
-                return thisDep;
-            } else {
-                return false;
-            }
-        }).filter(x => { return x }).sortBy(sortOrder)
-            .value();
+        let departures = ptvdata.departures;
 
         let dep = {};
 
