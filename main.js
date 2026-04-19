@@ -242,9 +242,8 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
     };
 
     async function getDeparture() {
-        // TODO: Stop calling expand, get the run details for only the relevant run
         // This endpoint is pre-processed on the proxy
-        const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}?expand=All`)).data;
+        const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}`)).data;
 
         const sortOrder = [
             "ttd",
@@ -288,6 +287,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             //     }).head();
             //     break;
             default:
+                // Specific plaforms
                 // If you don't give valid platform numbers you just won't get any results
                 let plats = _(cReq.params.filter).split(",")
                     .map(_.trim)
@@ -303,9 +303,10 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             dep = false;
         } else {
 
-            //TODO: Handle "CITY LOOP" 
-            let dest = ptvdata.runs[dep.run_ref].destination_name.toUpperCase();
-            let run = ptvdata.runs[dep.run_ref]; 
+            const run = (await ptv.get(`runs/${dep.run_ref}?expand=All`)).data.runs[0];
+
+            let dest = run.destination_name.toUpperCase();
+            
             
             const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
 
