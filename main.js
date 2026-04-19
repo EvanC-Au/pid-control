@@ -264,29 +264,29 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 // Filter out departures with no platform (these must be replacement buses, eww)
                 dep = _(departures).head();
                 break;
-            case "up":
-                dep = _(departures).filter(thisDep => {
-                    try {
-                        if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "INBOUND") {
-                            return thisDep
-                        }
-                    } catch {
-                        // Return nothing
-                    }
-                }).head();
-                break;
-            case "down":
+            // case "up":
+            //     dep = _(departures).filter(thisDep => {
+            //         try {
+            //             if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "INBOUND") {
+            //                 return thisDep
+            //             }
+            //         } catch {
+            //             // Return nothing
+            //         }
+            //     }).head();
+            //     break;
+            // case "down":
 
-                dep = _(departures).filter(thisDep => {
-                    try {
-                        if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "OUTBOUND") {
-                            return thisDep
-                        }
-                    } catch {
-                        // Return nothing
-                    }
-                }).head();
-                break;
+            //     dep = _(departures).filter(thisDep => {
+            //         try {
+            //             if (_.toUpper(ptvdata.runs[thisDep.run_ref].vehicle_position.direction) == "OUTBOUND") {
+            //                 return thisDep
+            //             }
+            //         } catch {
+            //             // Return nothing
+            //         }
+            //     }).head();
+            //     break;
             default:
                 // If you don't give valid platform numbers you just won't get any results
                 let plats = _(cReq.params.filter).split(",")
