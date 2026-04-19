@@ -260,7 +260,6 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             case "all":
             case "":
             case undefined:
-                // Filter out departures with no platform (these must be replacement buses, eww)
                 dep = _(departures).head();
                 break;
             // case "up":
