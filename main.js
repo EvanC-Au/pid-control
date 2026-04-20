@@ -223,7 +223,7 @@ app.get('/text/*', (req, res) => {
         }
 
         let buffer = Buffer.alloc(totalWidth * totalHeight * 4);
-        
+
         // Fill entire buffer with black background
         for (let i = 0; i < buffer.length; i += 4) {
             buffer[i] = 0;       // r
@@ -378,8 +378,20 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
             let dest = run.destination_name.toUpperCase();
 
-
+            // Get the stopping pattern, sort it, then filter it down to only include remaining stops
             const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
+            pattern.departures = _.sortBy(pattern.departures, 'departure_sequence');
+            const startIndex = _.findIndex(pattern.departures, { 'stop_id': dep.stop_id });
+            if (startIndex >= 0) {
+                pattern.departures = pattern.departures.slice(startIndex);
+            }
+
+            let expressCount = 0;
+            pattern.departures.forEach(stop => {
+                if (stop.skipped_stops && stop.skipped_stops.length > 0) {
+                    expressCount += stop.skipped_stops.length;
+                }
+            });
 
             switch (dest) {
                 case "PARLIAMENT":
@@ -417,20 +429,54 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 return name.replace(/ Station$/i, "");
             };
 
-            // TODO: Redo this whole section because we need to look only at REMAINING stops
-            if (run.express_stop_count == 0) {
-                dep.disp_detail = "Stops All Stations";
-            } else if (run.express_stop_count === 1) {
-                dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
-            } else {
-                let prefix = "";
-                if (run.express_stop_count <= 5) {
-                    prefix = "Limited Express";
-                } else {
-                    prefix = "Express";
-                }
-                dep.disp_detail = `${prefix}`;
 
+            if (pattern.departures.length <= 2) {
+                dep.disp_detail = "";
+            }
+            else if (expressCount === 0) {
+                dep.disp_detail = "Stops All Stations";
+            } else if (expressCount === 1) {
+                dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
+            } else if (expressCount > 1) {
+                let prefix = "";
+                if (expressCount <= 5) {
+                    prefix = "Limited Express\n";
+                } else {
+                    prefix = "Express\n";
+                }
+
+                let segments = [];
+                let remainingStops = pattern.departures;
+                let skippedLast = false;
+
+                while (remainingStops.length > 0) {
+                    if (remainingStops[0].skipped_stops && remainingStops[0].skipped_stops.length > 0) {
+                        let thisStop = pattern.stops[remainingStops[0].stop_id].stop_name;
+                        let nextStop = pattern.stops[remainingStops[1].stop_id].stop_name;
+                        segments.push(`runs express from ${thisStop} to ${nextStop}`);
+                        remainingStops = remainingStops.slice(1);
+                    } else {
+                        let nextExpress = _.find(remainingStops, stop => stop.skipped_stops && stop.skipped_stops.length > 0);
+                        if (!nextExpress) { // Must be last segment with no more express stops
+                            nextExpress = _.last(remainingStops);
+                            remainingStops = [];
+                            let nextStop = pattern.stops[nextExpress.stop_id].stop_name;
+                            segments.push(`then stops all stations to ${nextStop}`);
+                        } else {
+                            remainingStops = _.slice(remainingStops, _.indexOf(remainingStops, nextExpress));
+                            let nextStop = pattern.stops[nextExpress.stop_id].stop_name;
+                            segments.push(`stops all stations to ${nextStop}`);
+                        }
+
+                    }
+                }
+
+                let text = _.upperFirst(segments.join(", "));
+
+                dep.disp_detail = `${prefix}${text}`;
+
+            } else {
+                dep.disp_detail = "";
             }
         }
 
