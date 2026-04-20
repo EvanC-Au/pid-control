@@ -7,7 +7,8 @@ const axios = require('axios').default;
 const app = express()
 var expressWs = require('express-ws')(app);
 const port = 3000
-const { fonts, renderPixels, renderImage } = require('js-pixel-fonts');
+const sharp = require('sharp');
+const { renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
@@ -172,16 +173,87 @@ app.ws('/api/state', function (ws, req) {
 var stateWSServ = expressWs.getWss('/wsstate');
 
 app.get('/text/*', (req, res) => {
-    let text = " ";
+    let text = [" "];
     if (req.params[0] != "" && req.params[0] != undefined) {
-        text = req.params[0]
+        text = req.params[0].split('\n')
     }
+
     res.set('Content-Type', 'image/x-png')
-    renderImage(text, mptg, {
-        background: [0, 0, 0, 255],
-        foreground: [255, 255, 255],
-        scale: 1
-    }).pipe(res);
+
+    if (text.length === 1) {
+        renderImage(text[0], mptg, {
+            background: [0, 0, 0, 255],
+            foreground: [255, 255, 255],
+            scale: 1
+        }).pipe(res);
+    } else {
+
+        let lines = text;
+        let lineData = lines.map(line => {
+            let pixels = renderPixels(line, mptg);
+            return {
+                pixels,
+                width: pixels[0] ? pixels[0].length : 0,
+                height: pixels.length
+            };
+        });
+
+        let maxHeight = lineData.length > 0 ? Math.max(...lineData.map(d => d.height)) : 0;
+        let currentX = 0;
+        let positions = [];
+        lineData.forEach((data, index) => {
+            let startX = currentX;
+            let endX = startX + data.width;
+            let nextX = Math.ceil(endX / 120) * 120;
+            positions.push({ startX, data });
+            if (index === lineData.length - 1) {
+                currentX = endX;
+            } else {
+                currentX = nextX;
+            }
+        });
+
+        let totalWidth = currentX;
+        let totalHeight = maxHeight;
+
+        if (totalWidth === 0 || totalHeight === 0) {
+            // Empty image
+            sharp(Buffer.alloc(1 * 1 * 4), { raw: { width: 1, height: 1, channels: 4 } }).png().pipe(res);
+            return;
+        }
+
+        let buffer = Buffer.alloc(totalWidth * totalHeight * 4);
+        
+        // Fill entire buffer with black background
+        for (let i = 0; i < buffer.length; i += 4) {
+            buffer[i] = 0;       // r
+            buffer[i + 1] = 0;   // g
+            buffer[i + 2] = 0;   // b
+            buffer[i + 3] = 255; // a (opaque)
+        }
+
+        positions.forEach(pos => {
+            let { startX, data } = pos;
+            for (let y = 0; y < data.height; y++) {
+                for (let x = 0; x < data.width; x++) {
+                    let pixel = data.pixels[y][x];
+                    let r, g, b, a;
+                    if (pixel === 1) {
+                        r = 255; g = 255; b = 255; a = 255;
+                    } else {
+                        r = 0; g = 0; b = 0; a = 255;
+                    }
+                    let bufIndex = ((y * totalWidth + (startX + x)) * 4);
+                    buffer[bufIndex] = r;
+                    buffer[bufIndex + 1] = g;
+                    buffer[bufIndex + 2] = b;
+                    buffer[bufIndex + 3] = a;
+                }
+            }
+        });
+
+        sharp(buffer, { raw: { width: totalWidth, height: totalHeight, channels: 4 } }).png().pipe(res);
+    }
 })
 
 app.get('/api/modes', (req, res) => { res.json(modes) });
@@ -305,8 +377,8 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             const run = (await ptv.get(`runs/${dep.run_ref}?expand=All`)).data.runs[0];
 
             let dest = run.destination_name.toUpperCase();
-            
-            
+
+
             const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
 
             switch (dest) {
@@ -350,7 +422,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 dep.disp_detail = "Stops All Stations";
             } else if (run.express_stop_count === 1) {
                 dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
-            } else {  
+            } else {
                 let prefix = "";
                 if (run.express_stop_count <= 5) {
                     prefix = "Limited Express";
@@ -358,7 +430,7 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                     prefix = "Express";
                 }
                 dep.disp_detail = `${prefix}`;
-                
+
             }
         }
 
