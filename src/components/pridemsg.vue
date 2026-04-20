@@ -38,10 +38,8 @@ function getMsgDisp(msg) {
             <v-item v-for="(msg) in prideMessages" :value="msg.id" :key="msg.id" v-slot="{ isSelected, toggle }">
                 <v-card :variant="isSelected ? 'outlined' : ''" class="prideMsg" dark @click="toggle">
                     <div class="prideLines">
-                        <div class="pidfont" v-if="!(_isUndefined(msg['1']))">{{ msg['1'] }}</div>
-                        <div class="pidfont" v-if="!(_isUndefined(msg['1']))">{{ msg['1scroll'] }}</div>
-                        <div class="pidfont" v-if="!(_isUndefined(msg['2']))">{{ msg['2'] }}</div>
-                        <div class="pidfont" v-if="!(_isUndefined(msg['1']))">{{ msg['2scroll'] }}</div>
+                        <div class="pidfont" v-if="!(_isUndefined(msg['1']))">{{ msg['1'].replace(/\n/g, "&nbsp; » &nbsp;  ") }}</div>
+                        <div class="pidfont" v-if="!(_isUndefined(msg['2']))">{{ msg['2'].replace(/\n/g, "&nbsp; » &nbsp;  ") }}</div>
                     </div>
                 </v-card>
             </v-item>
