@@ -2,8 +2,7 @@
     {
         "id": "NoTrainsOperating",
         "1": "NO TRAINS OPERATING",
-        "2": "REPLACEMENT BUSES",
-        "2scroll": "HAVE BEEN ARRANGED"
+        "2": "REPLACEMENT BUSES\n HAVE BEEN ARRANGED"
     },
     {
         "id": "NoTrainsFromPlat",

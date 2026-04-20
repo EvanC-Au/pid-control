@@ -49,29 +49,36 @@ descScrollTimeouts = {
     sideB: null
 };
 
-    
 
 
-function startDescScroll(side) {
-    const img = metropid_util[side].elem.desc;
-    const width = img.naturalWidth;
-    if (width <= 120) return;
-    setTimeout(() => {
-        anime.remove(img); // stop any existing animation
-        const duration = (width / 60) * 1000; // 60px/s speed, so 240px in 4s
-        anime({
-            targets: img,
-            translateX: -width,
-            duration: duration,
-            easing: 'linear',
-            complete: () => {
-                descScrollTimeouts[side] = setTimeout(() => {
-                    anime.set(img, { translateX: 0 });
-                    startDescScroll(side);
-                }, 500);
-            }
-        });
-    }, 3500);   // Wait 3.5 seconds before starting to scroll, to give people a chance to read before it starts moving.
+
+function startDescScroll(side, img) {
+    const doScroll = () => {
+        const width = img.naturalWidth;
+        if (width <= 120) return;
+        setTimeout(() => {
+            anime.remove(img); // stop any existing animation
+            const duration = (width / 60) * 1000; // 60px/s speed, so 240px in 4s
+            anime({
+                targets: img,
+                translateX: -width,
+                duration: duration,
+                easing: 'linear',
+                complete: () => {
+                    descScrollTimeouts[side] = setTimeout(() => {
+                        anime.set(img, { translateX: 0 });
+                        startDescScroll(side, img);
+                    }, 500);
+                }
+            });
+        }, 3500);   // Wait 3.5 seconds before starting to scroll, to give people a chance to read before it starts moving.
+    };
+
+    if (img.complete && img.naturalWidth > 0) {
+        doScroll();
+    } else {
+        img.addEventListener('load', doScroll);
+    }
 }
 
 
@@ -84,25 +91,38 @@ load.blank = function (side, data) {
 
 unload.blank = function (side) { };
 
+var text_util = {
+    sideA: {
+        elem: {},
+    },
+    sideB: {
+        elem: {},
+    }
+}
+
 load.freetext = function (side, data) {
     loadView('plaintext', side).then(() => {
-        const val1 = document.querySelector(`#${side} img.line1`)
-        val1.src = getTextURL(data.line1);
-        const val2 = document.querySelector(`#${side} img.line2`)
-        val2.src = getTextURL(data.line2);
+        text_util[side].elem.line1 = document.querySelector(`#${side} img.line1`)
+        text_util[side].elem.line1.src = getTextURL(data.line1);
+        text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
+        text_util[side].elem.line2.src = getTextURL(data.line2);
+        startDescScroll(side, text_util[side].elem.line1);
+        startDescScroll(side, text_util[side].elem.line2);
     });
 };
 
-unload.freetext = function (side) { };
+unload.freetext = function (side) {
+    clearTimeout(descScrollTimeouts[side]);
+};
 
 load.ip = function (side, data) {
     loadView('plaintext', side).then(() => {
-        const val1 = document.querySelector(`#${side} img.line1`)
-        val1.src = getTextURL("IP Address");
-        const val2 = document.querySelector(`#${side} img.line2`)
-        val2.src = getTextURL(" ");
+        text_util[side].elem.line1 = document.querySelector(`#${side} img.line1`)
+        text_util[side].elem.line1.src = getTextURL("IP Address");
+        text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
+        text_util[side].elem.line2.src = getTextURL(" ");
         getIP().then((ip) => {
-            val2.src = getTextURL(ip);
+            text_util[side].elem.line2.src = getTextURL(ip);
         })
     });
 };
@@ -111,17 +131,21 @@ unload.ip = function (side) { };
 
 load.pridemsg = function (side, data) {
     loadView('plaintext', side).then(() => {
-        const val1 = document.querySelector(`#${side} img.line1`)
-        const val2 = document.querySelector(`#${side} img.line2`)
+        text_util[side].elem.line1 = document.querySelector(`#${side} img.line1`)
+        text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
         getPride().then((messages) => {
             let msg = _.find(messages, { 'id': data.msgid });
-            val1.src = getTextURL(ifNotUndef(msg['1']));
-            val2.src = getTextURL(ifNotUndef(msg['2']));
+            text_util[side].elem.line1.src = getTextURL(ifNotUndef(msg['1']));
+            text_util[side].elem.line2.src = getTextURL(ifNotUndef(msg['2']));
+            startDescScroll(side, text_util[side].elem.line2);
         })
     });
 };
 
-unload.pridemsg = function (side) { };
+unload.pridemsg = function (side) {
+    clearTimeout(descScrollTimeouts[side]);
+
+};
 
 
 var metropid_util = {
@@ -139,10 +163,12 @@ var metropid_util = {
     }
 };
 
+
+
 function metropid_refresh(side) {
 
     getDeparture(metropid_util[side].settings.station.id, metropid_util[side].filter).then((dep) => {
-        let newDep = _.pick(dep,["disp_scheduled", "disp_destination", "disp_ttd", "disp_detail"]);
+        let newDep = _.pick(dep, ["disp_scheduled", "disp_destination", "disp_ttd", "disp_detail"]);
         if (!(_.isEqual(metropid_util[side].currentDep, newDep))) {
             metropid_util[side].currentDep = newDep
             metropid_util[side].elem.sched.src = getBlankURL();
@@ -171,7 +197,7 @@ function metropid_refresh(side) {
                 metropid_util[side].elem.desc.src = getTextURL(dep.disp_detail);
             } else {
                 metropid_util[side].elem.sched.src = getTextURL("NO TRAINS DEPART");
-                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");                
+                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");
                 metropid_util[side].elem.dest.src = getBlankURL();
                 metropid_util[side].elem.ttd.src = getBlankURL();
             }
@@ -180,10 +206,10 @@ function metropid_refresh(side) {
                 translateY: 0,
                 delay: 750, duration: 300, easing: 'steps(8)',
                 complete: () => {
-                    startDescScroll(side);
+                    startDescScroll(side, metropid_util[side].elem.desc);
                 }
             })
-            
+
         }
     })
 }
@@ -200,7 +226,7 @@ load.metropid = function (side, data) {
         metropid_util[side].elem.ttd.src = getTextURL(" ");
         metropid_util[side].elem.desc.src = getTextURL(" ");
 
-  
+
         metropid_util[side].filter = metropid_util[side].settings.filter;
         if (metropid_util[side].filter == "plat") {
             metropid_util[side].filter = metropid_util[side].settings.plats;
@@ -215,6 +241,7 @@ load.metropid = function (side, data) {
 
 unload.metropid = function (side) {
     clearInterval(metropid_util[side].interval);
+    clearTimeout(descScrollTimeouts[side]);
 };
 
 
