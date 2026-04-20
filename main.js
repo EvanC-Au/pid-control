@@ -345,11 +345,19 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                 return name.replace(/ Station$/i, "");
             };
 
+            // TODO: Redo this whole section because we need to look only at REMAINING stops
             if (run.express_stop_count == 0) {
                 dep.disp_detail = "Stops All Stations";
             } else if (run.express_stop_count === 1) {
                 dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
             } else {  
+                let prefix = "";
+                if (run.express_stop_count <= 5) {
+                    prefix = "Limited Express";
+                } else {
+                    prefix = "Express";
+                }
+                dep.disp_detail = `${prefix}`;
                 
             }
         }
