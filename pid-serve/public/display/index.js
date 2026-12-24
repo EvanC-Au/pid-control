@@ -119,12 +119,12 @@ unload.freetext = function (side) {
 };
 
 load.ip = function (side, data) {
-    loadView('plaintext', side).then(() => {
+    return loadView('plaintext', side).then(() => {
         text_util[side].elem.line1 = document.querySelector(`#${side} img.line1`)
         text_util[side].elem.line1.src = getTextURL("IP Address");
         text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
         text_util[side].elem.line2.src = getTextURL(" ");
-        getIP().then((ip) => {
+        return getIP().then((ip) => {
             text_util[side].elem.line2.src = getTextURL(ip);
         })
     });
@@ -269,7 +269,10 @@ var currentMode = {
     b: 'blank'
 };
 
-getModes().then((modes) => {
+// Init with IP address on side A, to show something while waiting for the server to send the first state
+// Finish loading it before connecting, so it can't overwrite that state
+load.blank("sideB");
+Promise.all([getModes(), load.ip("sideA")]).then(() => {
 
     const socket = new WebSocket(`ws://${window.location.host}/api/state`);
 
@@ -298,6 +301,4 @@ getModes().then((modes) => {
     });
 });
 
-load.ip("sideA");   // Init with IP address on side A, as a test and to show something while waiting for the server to send the first state
-load.blank("sideB");
 console.log("pid-display loaded");

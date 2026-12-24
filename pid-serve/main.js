@@ -51,6 +51,36 @@ var state = {
     }
 }
 
+// The last state set by the user is kept in this file, so it survives a restart
+const stateFile = path.join(__dirname, 'state.json');
+
+function loadState() {
+    if (!fs.existsSync(stateFile)) {
+        return;
+    }
+    try {
+        const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        if (!_.isString(saved?.sideA?.mode) || !_.isString(saved?.sideB?.mode)) {
+            throw new Error("not a valid state");
+        }
+        state = saved;
+    } catch (e) {
+        console.error(`pid-serve: Ignoring saved state: ${e.message}`);
+    }
+}
+
+function saveState() {
+    try {
+        // Write to a temporary file first, so losing power midway can't damage the saved state
+        fs.writeFileSync(stateFile + '.tmp', JSON.stringify(state, null, 2), { flush: true });
+        fs.renameSync(stateFile + '.tmp', stateFile);
+    } catch (e) {
+        console.error(`pid-serve: Failed to save state: ${e.message}`);
+    }
+}
+
+loadState();
+
 app.listen(port, () => {
     console.log(`pid-serve: Server running on port ${port}`)
 })
@@ -189,7 +219,18 @@ app.use('/lib/lodash', express.static('node_modules/lodash'))
 app.use('/lib/anime', express.static('node_modules/animejs/lib'))
 
 
+// The display page shows the IP address until it's sent a state. At startup, leave that up for a while
+// before sending the saved state. The time starts when the display first connects, as Chromium can be slow to load.
+const STARTUP_IP_MS = 15000;
+var startupDone = false;
+var startupTimer = null;
+
 app.ws('/api/state', function (ws, req) {
+    if (startupDone) {
+        ws.send(JSON.stringify(state));
+    } else if (!startupTimer) {
+        startupTimer = setTimeout(updateState, STARTUP_IP_MS);
+    }
 });
 var stateWSServ = expressWs.getWss('/wsstate');
 
@@ -287,6 +328,7 @@ app.put('/api/state', (req, res) => {
     let newState = { ...state, ...req.body };
     if (!(_.isEqual(state, newState))) {
         state = newState;
+        saveState();
         updateState();
         console.log("pid-serve:",
             `Pushing updated state. Linked: ${state.linked} / Side A: ${state.sideA.mode} / Side B: ${state.sideB.mode}`)
@@ -519,6 +561,12 @@ app.get('/api/ptv/stations/vline', (cReq, cRes) => {
 
 
 function updateState() {
+    clearTimeout(startupTimer);
+    startupTimer = null;
+    if (stateWSServ.clients.size === 0) {
+        return; // Nothing to update yet; the display gets the state after it connects
+    }
+    startupDone = true;
     stateWSServ.clients.forEach(function (client) {
         client.send(JSON.stringify(state))
     });
