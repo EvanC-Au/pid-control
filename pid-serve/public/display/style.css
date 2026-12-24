@@ -1,0 +1,51 @@
+body {
+    background-color: black;
+    color: white;
+    margin: 0;
+    padding: 0;
+    perspective: 0px;
+    font-family: sans-serif;
+    font-size: 7px;
+}
+
+.line {
+    overflow: hidden;
+}
+
+
+#sideA, #sideB {
+    width: 120px;
+    height: 14px;
+    position:absolute;
+    left: 0;
+}
+
+#sideA {
+    top: 0;
+}
+
+#sideB {
+    top: 15px
+}
+
+.plainline {
+    display: block;
+}
+
+.abs {
+    position:absolute;
+}
+
+.metropid_line {
+   /*position:absolute;*/
+    overflow: hidden;  
+    height: 7px;
+}
+
+.linecontainer {
+    display: flex;
+}
+
+.newscroll {
+    position: relative;
+}

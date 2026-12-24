@@ -1,0 +1,20 @@
+[
+    {
+        "id": "NoTrainsOperating",
+        "1": "NO TRAINS OPERATING",
+        "2": "REPLACEMENT BUSES\n HAVE BEEN ARRANGED"
+    },
+    {
+        "id": "NoTrainsFromPlat",
+        "1": "NO TRAINS DEPART",
+        "2": "FROM THIS PLATFORM"
+    },
+    {
+        "id": "RaceTrain",
+        "1": "RACE TRAIN"
+    },
+    {
+        "id": "Steamrail",
+        "1": "STEAMRAIL SPECIAL"
+    }
+]
