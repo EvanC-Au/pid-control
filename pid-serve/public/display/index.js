@@ -32,6 +32,9 @@ async function getPride() {
 
 async function getDeparture(stopid, filter) {
     const res = await fetch(`/api/ptv/nextdeparture/metro/${stopid}/${filter}`)
+    if (!res.ok) {
+        throw new Error(`Next departure request failed: ${res.status}`);
+    }
     const departure = await res.json();
     return departure;
 }
@@ -211,6 +214,9 @@ function metropid_refresh(side) {
             })
 
         }
+    }).catch((e) => {
+        // Leave the last departure up; we'll try again at the next refresh
+        console.error("Failed to refresh departure:", e.message);
     })
 }
 

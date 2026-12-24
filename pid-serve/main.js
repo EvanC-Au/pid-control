@@ -30,6 +30,7 @@ const config = require('./config.json');
 
 const ptv = axios.create({
     baseURL: config.apiproxy.baseURL,
+    timeout: 10000,
     auth: {
         username: config.apiproxy.username,
         password: config.apiproxy.password
@@ -124,30 +125,41 @@ var ptvstatic_metrostations = [];
 var ptvstatic_vlinestations = [];
 var ptvstatic_keyMetroStations = {};
 
-async function getMetroStations() {
-    const stations = [];
-    try {
-        const routes = await ptv.get("routes?route_types=0");
-
-
-        await Promise.all(routes.data.routes.map(async (route) => {
-            routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
-            routeStops.data.stops.forEach(function (thisStop) {
-                stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
-            })
-        }))
-    } catch (e) {
-        console.error(e);
+// Keep trying to load something from PTV until it works, e.g. if the network isn't up yet at boot
+async function loadWithRetry(name, load) {
+    let delay = 5000;
+    while (true) {
+        try {
+            return await load();
+        } catch (e) {
+            // Only log the message; the full axios error includes the apiproxy password
+            console.error(`pid-serve: Failed to load ${name}, retrying in ${delay / 1000}s: ${e.message}`);
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay = Math.min(delay * 2, 60000);
     }
+}
+
+async function getMetroStations() {
+    const routes = await ptv.get("routes?route_types=0");
+    const stations = [];
+
+    await Promise.all(routes.data.routes.map(async (route) => {
+        const routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/0`)
+        routeStops.data.stops.forEach(function (thisStop) {
+            stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
+        })
+    }))
+
     return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
 }
 
-getMetroStations().then(stations => {
+loadWithRetry("Metro stations", getMetroStations).then(stations => {
     ptvstatic_metrostations = stations;
-    ptvstatic_keyMetroStations.fss = _.find(ptvstatic_metrostations, { "name": "Flinders Street" }).id;
-    ptvstatic_keyMetroStations.mce = _.find(ptvstatic_metrostations, { "name": "Melbourne Central" }).id;
-    ptvstatic_keyMetroStations.sss = _.find(ptvstatic_metrostations, { "name": "Southern Cross" }).id;
-    ptvstatic_keyMetroStations.thl = _.find(ptvstatic_metrostations, { "name": "Town Hall" }).id;
+    ptvstatic_keyMetroStations.fss = _.find(ptvstatic_metrostations, { "name": "Flinders Street" })?.id;
+    ptvstatic_keyMetroStations.mce = _.find(ptvstatic_metrostations, { "name": "Melbourne Central" })?.id;
+    ptvstatic_keyMetroStations.sss = _.find(ptvstatic_metrostations, { "name": "Southern Cross" })?.id;
+    ptvstatic_keyMetroStations.thl = _.find(ptvstatic_metrostations, { "name": "Town Hall" })?.id;
 })
 
 
@@ -157,7 +169,7 @@ async function getVlineStations() {
     const stations = [];
 
     await Promise.all(routes.data.routes.map(async (route) => {
-        routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
+        const routeStops = await ptv.get(`stops/route/${route.route_id}/route_type/3`)
         routeStops.data.stops.forEach(function (thisStop) {
             stations.push({ id: thisStop.stop_id, name: thisStop.stop_name.replace(/ Station$/, "") });
         })
@@ -166,7 +178,7 @@ async function getVlineStations() {
     return _.sortedUniqBy(_.sortBy(stations, ['name']), 'id');
 }
 
-getVlineStations().then(stations => {
+loadWithRetry("V/Line stations", getVlineStations).then(stations => {
     ptvstatic_vlinestations = stations;
 })
 
@@ -494,6 +506,9 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
     getDeparture().then(dep => {
         cRes.json(dep);
+    }).catch(e => {
+        console.error(`pid-serve: Failed to get next departure: ${e.message}`);
+        cRes.status(502).json({ error: "Failed to get next departure" });
     })
 });
 
