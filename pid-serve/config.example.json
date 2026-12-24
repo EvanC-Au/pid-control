@@ -1,0 +1,7 @@
+{
+  "apiproxy": {
+    "baseURL": "https://your-apiproxy-host/ptv/v3/",
+    "username": "your-username",
+    "password": "your-password"
+  }
+}

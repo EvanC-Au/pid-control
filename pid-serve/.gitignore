@@ -1,3 +1,4 @@
 node_modules
 .old
 metrostations.json
+config.json

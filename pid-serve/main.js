@@ -1,6 +1,8 @@
 console.log("PID Controller starting...");
 console.log("");
 
+const fs = require('fs');
+const path = require('path');
 const { spawn, exec } = require('child_process');
 const express = require('express')
 const axios = require('axios').default;
@@ -19,11 +21,18 @@ var ip = require('ip');
 const date_fns = require('date-fns');
 const date_fns_tz = require('date-fns-tz');
 
+// Local settings and credentials; not in git. See config.example.json
+if (!fs.existsSync(path.join(__dirname, 'config.json'))) {
+    console.error("pid-serve: config.json not found. Copy config.example.json to config.json and fill it in.");
+    process.exit(1);
+}
+const config = require('./config.json');
+
 const ptv = axios.create({
-    baseURL: "https://apiproxy-704718478359.us-central1.run.app/ptv/v3/",
+    baseURL: config.apiproxy.baseURL,
     auth: {
-        username: "dev",
-        password: "044483e7-e366-40aa-a9b8-caf5cb6e6997"
+        username: config.apiproxy.username,
+        password: config.apiproxy.password
     }
 });
 
