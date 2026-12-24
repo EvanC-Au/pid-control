@@ -47,20 +47,19 @@ function ifNotUndef(input) {
     }
 }
 
-descScrollTimeouts = {
-    sideA: null,
-    sideB: null
-};
+// Stop an image's scrolling, including any wait before it starts or repeats, and put it back to the start
+function stopDescScroll(img) {
+    img.onload = null;
+    clearTimeout(img.scrollTimeout);
+    anime.remove(img);
+    img.style.transform = 'translateX(0px)';
+}
 
-
-
-
-function startDescScroll(side, img) {
+function startDescScroll(img) {
     const doScroll = () => {
         const width = img.naturalWidth;
         if (width <= 120) return;
-        setTimeout(() => {
-            anime.remove(img); // stop any existing animation
+        img.scrollTimeout = setTimeout(() => {
             const duration = (width / 60) * 1000; // 60px/s speed, so 240px in 4s
             anime({
                 targets: img,
@@ -68,9 +67,9 @@ function startDescScroll(side, img) {
                 duration: duration,
                 easing: 'linear',
                 complete: () => {
-                    descScrollTimeouts[side] = setTimeout(() => {
+                    img.scrollTimeout = setTimeout(() => {
                         anime.set(img, { translateX: 0 });
-                        startDescScroll(side, img);
+                        startDescScroll(img);
                     }, 500);
                 }
             });
@@ -80,7 +79,7 @@ function startDescScroll(side, img) {
     if (img.complete && img.naturalWidth > 0) {
         doScroll();
     } else {
-        img.addEventListener('load', doScroll);
+        img.onload = doScroll;
     }
 }
 
@@ -109,13 +108,13 @@ load.freetext = function (side, data) {
         text_util[side].elem.line1.src = getTextURL(data.line1);
         text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
         text_util[side].elem.line2.src = getTextURL(data.line2);
-        startDescScroll(side, text_util[side].elem.line1);
-        startDescScroll(side, text_util[side].elem.line2);
+        startDescScroll(text_util[side].elem.line1);
+        startDescScroll(text_util[side].elem.line2);
     });
 };
 
 unload.freetext = function (side) {
-    clearTimeout(descScrollTimeouts[side]);
+    _.forEach(text_util[side].elem, stopDescScroll);
 };
 
 load.ip = function (side, data) {
@@ -146,14 +145,13 @@ load.pridemsg = function (side, data) {
             let msg = _.find(messages, { 'id': data.msgid });
             text_util[side].elem.line1.src = getTextURL(ifNotUndef(msg['1']));
             text_util[side].elem.line2.src = getTextURL(ifNotUndef(msg['2']));
-            startDescScroll(side, text_util[side].elem.line2);
+            startDescScroll(text_util[side].elem.line2);
         })
     });
 };
 
 unload.pridemsg = function (side) {
-    clearTimeout(descScrollTimeouts[side]);
-
+    _.forEach(text_util[side].elem, stopDescScroll);
 };
 
 
@@ -185,7 +183,11 @@ function metropid_stale(side) {
 
 function metropid_refresh(side) {
 
-    getDeparture(metropid_util[side].settings.station.id, metropid_util[side].filter).then((dep) => {
+    const settings = metropid_util[side].settings;
+    getDeparture(settings.station.id, metropid_util[side].filter).then((dep) => {
+        if (metropid_util[side].settings !== settings) {
+            return; // The mode or station was changed while we were waiting
+        }
         clearTimeout(metropid_util[side].staleTimeout);
         metropid_util[side].staleTimeout = setTimeout(metropid_stale, METROPID_STALE_MS, side);
 
@@ -197,13 +199,8 @@ function metropid_refresh(side) {
             metropid_util[side].elem.ttd.src = getBlankURL();
             metropid_util[side].elem.desc.src = getBlankURL();
 
-            // Tidy up description scroll - stop it and reset position, and clear timeout if it's waiting to restart
-            anime.remove({
-                targets: `#${side} .newscroll`
-            });
-            clearTimeout(descScrollTimeouts[side]);
-            metropid_util[side].elem.desc.style.transform = 'translateX(0px)';
-
+            // Tidy up description scroll
+            stopDescScroll(metropid_util[side].elem.desc);
 
             anime({
                 targets: `#${side} .newscroll`,
@@ -227,7 +224,7 @@ function metropid_refresh(side) {
                 translateY: 0,
                 delay: 750, duration: 300, easing: 'steps(8)',
                 complete: () => {
-                    startDescScroll(side, metropid_util[side].elem.desc);
+                    startDescScroll(metropid_util[side].elem.desc);
                 }
             })
 
@@ -240,7 +237,11 @@ function metropid_refresh(side) {
 
 load.metropid = function (side, data) {
     metropid_util[side].settings = data;
+    metropid_util[side].currentDep = null;  // Nothing shown yet, so the first refresh always draws
     loadView('metropid', side).then(() => {
+        if (metropid_util[side].settings !== data) {
+            return; // The mode or station was changed while we were waiting
+        }
         metropid_util[side].elem.sched = document.querySelector(`#${side} img.metropid_sched`)
         metropid_util[side].elem.dest = document.querySelector(`#${side} img.metropid_dest`)
         metropid_util[side].elem.ttd = document.querySelector(`#${side} img.metropid_ttd`)
@@ -255,6 +256,7 @@ load.metropid = function (side, data) {
         if (metropid_util[side].filter == "plat") {
             metropid_util[side].filter = metropid_util[side].settings.plats;
         }
+        metropid_util[side].filter = metropid_util[side].filter || "all";
 
         metropid_refresh(side);
 
@@ -266,14 +268,34 @@ load.metropid = function (side, data) {
 unload.metropid = function (side) {
     clearInterval(metropid_util[side].interval);
     clearTimeout(metropid_util[side].staleTimeout);
-    clearTimeout(descScrollTimeouts[side]);
+    metropid_util[side].settings = null;
+    if (metropid_util[side].elem.desc) {
+        stopDescScroll(metropid_util[side].elem.desc);
+    }
 };
 
 
-var currentMode = {
-    a: 'ip',
-    b: 'blank'
+// What each side is showing now
+var current = {
+    sideA: { mode: 'ip' },
+    sideB: { mode: 'blank' }
 };
+
+function setMode(side, mode, data) {
+    if (!load[mode]) {
+        console.log(`Mode ${mode} isn't available yet, showing blank`);
+        mode = 'blank';
+    }
+
+    const next = { mode, data };
+    if (_.isEqual(current[side], next)) {
+        return; // Only the other side has changed
+    }
+
+    unload[current[side].mode](side);
+    current[side] = next;
+    load[mode](side, data);
+}
 
 // Init with IP address on side A, to show something while waiting for the server to send the first state
 // Finish loading it before connecting, so it can't overwrite that state
@@ -285,24 +307,12 @@ Promise.all([getModes(), load.ip("sideA")]).then(() => {
     socket.addEventListener("message", (event) => {
         console.log("Message from server ", event.data);
         var state = JSON.parse(event.data);
-        var modeA = state.sideA.mode;
+        const { sideA, sideB, linked } = state;
 
-        if (currentMode.a != null && modeA != currentMode.a) {
-            unload[currentMode.a]("sideA");
-        }
+        setMode('sideA', sideA.mode, sideA.data[sideA.mode]);
 
-        load[modeA]("sideA", state.sideA.data[modeA]);
-        currentMode.a = modeA;
-
-        var modeB = state.linked ? modeA : state.sideB.mode;
-        var modeBData = state.linked ? state.sideA.data[modeA] : state.sideB.data[modeB];
-
-        if (currentMode.b != null && modeB != currentMode.b) {
-            unload[currentMode.b]("sideB");
-        }
-
-        load[modeB]("sideB", modeBData);
-        currentMode.b = modeB;
+        const showOnB = linked ? sideA : sideB;
+        setMode('sideB', showOnB.mode, showOnB.data[showOnB.mode]);
 
     });
 });

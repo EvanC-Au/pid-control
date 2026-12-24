@@ -12,7 +12,7 @@ const model = defineModel(
 
 model.value = _defaults(model.value, {
     'station': "",
-    'filter': "",
+    'filter': "all",
     'plats' : ""
 });
 

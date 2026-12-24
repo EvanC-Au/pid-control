@@ -1,6 +1,6 @@
 <script setup>
 import { provide, ref, inject, onMounted, watchEffect} from 'vue'
-import { defaults as _defaults, set as _set, merge as _merge, pick as _pick } from 'lodash'
+import { defaults as _defaults, merge as _merge, pick as _pick } from 'lodash'
 
 const axios = inject('axios')  // inject axios
 
@@ -30,13 +30,11 @@ function loadStatics() {
   axios.get('/api/modes').then((response) => {
     modes.value = response.data;
 
-    let dataTemplate = {};
+    // Each side needs its own empty objects, or changing one side would change the other
     modes.value.forEach((mode) => {
-      dataTemplate = _set(dataTemplate, mode.id, {});
+      _defaults(state.value.sideA.data, { [mode.id]: {} });
+      _defaults(state.value.sideB.data, { [mode.id]: {} });
     });
-
-    _defaults(state.value.sideA.data, dataTemplate);
-    _defaults(state.value.sideB.data, dataTemplate);
 
   });
   axios.get('/api/pride').then((response) => {
@@ -88,14 +86,14 @@ onMounted(() => {
     <v-main>
       <v-app-bar :elevation="2" color="primary">
         <v-app-bar-title>PID Controller</v-app-bar-title>
-        <v-btn stacked>
+        <v-btn icon title="Refresh" @click="getState">
           <v-badge dot color="orange" location="bottom end" v-model="refreshPending">
-          <v-icon @click="saveState">mdi-refresh</v-icon>
+          <v-icon>mdi-refresh</v-icon>
           </v-badge>
         </v-btn>
-        <v-btn icon>
+        <v-btn icon title="Save" @click="saveState">
           <v-badge dot color="orange" location="bottom end" v-model="savePending">
-          <v-icon @click="saveState">mdi-content-save</v-icon>
+          <v-icon>mdi-content-save</v-icon>
           </v-badge>
         </v-btn>
 

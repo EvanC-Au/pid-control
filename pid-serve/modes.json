@@ -27,21 +27,25 @@
     {
         "id": "smartbus",
         "view": "smartbus",
-        "name": "Smartbus PID"
+        "name": "Smartbus PID",
+        "unavailable": true
     },
     {
         "id": "vlinepid",
         "view": "vlinepid",
-        "name": "V/Line PID"
+        "name": "V/Line PID",
+        "unavailable": true
     },
     {
         "id": "airport",
         "view": "airport",
-        "name": "Airport FID"
+        "name": "Airport FID",
+        "unavailable": true
     },
     {
         "id": "clips",
         "view": "clips",
-        "name": "Video Clips"
+        "name": "Video Clips",
+        "unavailable": true
     }
 ]

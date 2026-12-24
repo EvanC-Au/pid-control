@@ -125,7 +125,7 @@ func main() {
 					log.Fatal(err)
 				}
 
-				img := image.NewRGBA(image.Rect(0, 0, WIDTH-1, HEIGHT-1))
+				img := image.NewRGBA(image.Rect(0, 0, WIDTH, HEIGHT))
 				img.Pix = r.Data
 				img.Stride = 480
 
