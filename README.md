@@ -1,6 +1,7 @@
 ***PID Controller***
 *Custom controller for late 1990s to late 2010s era Melbourne railway station Passenger Information Displays.*
 
+```mermaid
 ---
 config:
   layout: hola
@@ -28,3 +29,4 @@ flowchart TB
     n1@{ shape: rect}
     n7@{ shape: rect}
     n8@{ shape: hex}
+```
