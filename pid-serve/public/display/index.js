@@ -124,9 +124,15 @@ load.ip = function (side, data) {
         text_util[side].elem.line1.src = getTextURL("IP Address");
         text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
         text_util[side].elem.line2.src = getTextURL(" ");
-        return getIP().then((ip) => {
-            text_util[side].elem.line2.src = getTextURL(ip);
-        })
+
+        const line2 = text_util[side].elem.line2;
+        const showIP = () => getIP().then((ip) => {
+            line2.src = getTextURL(ip || "No network");
+            if (!ip && line2.isConnected) {
+                setTimeout(showIP, 1000);   // Keep checking for as long as this is on the display
+            }
+        });
+        return showIP();
     });
 };
 

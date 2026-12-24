@@ -3,7 +3,7 @@ console.log("");
 
 const fs = require('fs');
 const path = require('path');
-const { spawn, exec } = require('child_process');
+const { spawn, exec, execFile } = require('child_process');
 const express = require('express')
 const axios = require('axios').default;
 const app = express()
@@ -72,7 +72,13 @@ function loadState() {
 function saveState() {
     try {
         // Write to a temporary file first, so losing power midway can't damage the saved state
-        fs.writeFileSync(stateFile + '.tmp', JSON.stringify(state, null, 2), { flush: true });
+        const file = fs.openSync(stateFile + '.tmp', 'w');
+        try {
+            fs.writeFileSync(file, JSON.stringify(state, null, 2));
+            fs.fsyncSync(file);
+        } finally {
+            fs.closeSync(file);
+        }
         fs.renameSync(stateFile + '.tmp', stateFile);
     } catch (e) {
         console.error(`pid-serve: Failed to save state: ${e.message}`);
@@ -94,11 +100,38 @@ const optChromium = ['--kiosk',
     '--enable-logging=stderr',
     'http://localhost:3000/display/']
 
-var killPidOutput = function () { };
-const spawnPidOutput = pidOutput => {
-    pidOutput.on('error', (err) => {
-        console.error('Failed to start pid-output', err);
+const RESPAWN_DELAY_MS = 2000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Running pid-output and Chromium processes
+const children = new Set();
+
+// Keep track of a child process, and start it again if it exits
+function superviseChild(name, child, restart) {
+    children.add(child);
+
+    child.on('error', (err) => {
+        console.error(`Failed to start ${name}: ${err.message}`);
     });
+
+    child.on('close', (code) => {
+        console.log(`${name} exited with code ${code}`);
+        children.delete(child);
+        if (!shuttingDown) {
+            setTimeout(restart, RESPAWN_DELAY_MS);
+        } else if (children.size === 0) {
+            process.exit(0);
+        }
+    });
+}
+
+var killPidOutput = function () { };
+function startPidOutput() {
+    if (shuttingDown) {
+        return;
+    }
+    const pidOutput = spawn(cmdPidOutput);
+    superviseChild('pid-output', pidOutput, startPidOutput);
 
     pidOutput.stdout.on('data', (data) => {
         console.log(`pid-output: ${data}`);
@@ -108,47 +141,71 @@ const spawnPidOutput = pidOutput => {
         console.error(`pid-output: ${data}`);
     });
 
-    pidOutput.on('close', (code) => {
-        console.log(`pid-output process exited with code ${code}`);
-        spawnPidOutput(spawn(cmdPidOutput));
-    });
-
     killPidOutput = function () { pidOutput.kill() };
-}
-spawnPidOutput(spawn(cmdPidOutput));
-
-function cleanChromium(cb) {
-    exec('rm -r ~/.config/chromium/', () => cb);
 }
 
 var killChromium = function () { };
-const spawnChromium = chromium => {
+function startChromium() {
+    // Start with a clean profile each time, so there's no "restore pages" prompt after a power cut
+    exec('rm -rf ~/.config/chromium/', () => {
+        if (shuttingDown) {
+            return;
+        }
+        const chromium = spawn(cmdChromium, optChromium);
+        superviseChild('Chromium', chromium, startChromium);
 
-    chromium.on('error', (err) => {
-        console.error('Failed to start Chromium', err);
-    });
-
-    chromium.stdout.on('data', (data) => {
-        console.log(`Chromium: ${data}`);
-    });
-
-    chromium.stderr.on('data', (data) => {
-        if (data.includes("CONSOLE") || data.includes("Chrome version")) {
+        chromium.stdout.on('data', (data) => {
             console.log(`Chromium: ${data}`);
-        }
+        });
 
+        chromium.stderr.on('data', (data) => {
+            if (data.includes("CONSOLE") || data.includes("Chrome version")) {
+                console.log(`Chromium: ${data}`);
+            }
+        });
+
+        killChromium = function () { chromium.kill() };
     });
-
-    chromium.on('close', (code) => {
-        console.log(`Chromium exited with code ${code}`);
-        if (!shuttingDown) {
-            cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
-        }
-    });
-
-    killChromium = function () { chromium.kill() };
 }
-cleanChromium(spawnChromium(spawn(cmdChromium, optChromium)));
+
+// Check whether X11 is running and will let us in. If xset isn't installed, assume that it is.
+function isX11Ready() {
+    return new Promise(resolve => {
+        execFile('xset', ['-display', ':0', 'q'], { timeout: 5000 }, err => resolve(!err || err.code === 'ENOENT'));
+    });
+}
+
+async function startDisplay() {
+    if (!(await isX11Ready())) {
+        console.log("pid-serve: Waiting for X11...");
+        while (!(await isX11Ready())) {
+            await sleep(1000);
+        }
+        await sleep(5000);  // The desktop is still starting; let it finish so it doesn't end up on top of Chromium
+    }
+    startPidOutput();
+    startChromium();
+}
+startDisplay();
+
+function shutdown() {
+    if (shuttingDown) {
+        return;
+    }
+    console.log("pid-serve: Stopping...");
+    shuttingDown = true;
+    if (children.size === 0) {
+        process.exit(0);
+    }
+    killChromium();
+    killPidOutput();
+    setTimeout(() => {
+        children.forEach(child => child.kill('SIGKILL'));
+        process.exit(0);
+    }, 5000);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 
 var ptvstatic_metrostations = [];
@@ -165,7 +222,7 @@ async function loadWithRetry(name, load) {
             // Only log the message; the full axios error includes the apiproxy password
             console.error(`pid-serve: Failed to load ${name}, retrying in ${delay / 1000}s: ${e.message}`);
         }
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await sleep(delay);
         delay = Math.min(delay * 2, 60000);
     }
 }
@@ -221,15 +278,31 @@ app.use('/lib/anime', express.static('node_modules/animejs/lib'))
 
 // The display page shows the IP address until it's sent a state. At startup, leave that up for a while
 // before sending the saved state. The time starts when the display first connects, as Chromium can be slow to load.
+// If the network isn't up yet, wait for it first, but not forever.
 const STARTUP_IP_MS = 15000;
+const NETWORK_WAIT_MS = 45000;
 var startupDone = false;
 var startupTimer = null;
+
+// The IP address to show, or null if there's no network
+function getNetworkAddress() {
+    const address = ip.address();
+    return /^(127|169\.254)\./.test(address) ? null : address;
+}
+
+function holdStartupIP(waitedMs = 0) {
+    if (!getNetworkAddress() && waitedMs < NETWORK_WAIT_MS) {
+        startupTimer = setTimeout(holdStartupIP, 1000, waitedMs + 1000);
+    } else {
+        startupTimer = setTimeout(updateState, STARTUP_IP_MS);
+    }
+}
 
 app.ws('/api/state', function (ws, req) {
     if (startupDone) {
         ws.send(JSON.stringify(state));
     } else if (!startupTimer) {
-        startupTimer = setTimeout(updateState, STARTUP_IP_MS);
+        holdStartupIP();
     }
 });
 var stateWSServ = expressWs.getWss('/wsstate');
@@ -322,7 +395,7 @@ app.get('/api/modes', (req, res) => { res.json(modes) });
 app.get('/api/pride', (req, res) => { res.json(prideMessages) });
 app.get('/api/state', (req, res) => { res.json(state) });
 
-app.get('/api/data/ip', (req, res) => { res.json(ip.address()) });
+app.get('/api/data/ip', (req, res) => { res.json(getNetworkAddress()) });
 
 app.put('/api/state', (req, res) => {
     let newState = { ...state, ...req.body };
