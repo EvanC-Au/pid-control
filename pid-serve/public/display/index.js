@@ -168,9 +168,21 @@ var metropid_util = {
 
 
 
+const METROPID_STALE_MS = 120000;
+
+// Called when there's been no successful refresh for a while. Blank the minutes, as they're no longer right, but leave the rest up
+function metropid_stale(side) {
+    metropid_util[side].elem.ttd.src = getBlankURL();
+    // Forget the old minutes, so the next successful refresh always redraws
+    metropid_util[side].currentDep = _.omit(metropid_util[side].currentDep, "disp_ttd");
+}
+
 function metropid_refresh(side) {
 
     getDeparture(metropid_util[side].settings.station.id, metropid_util[side].filter).then((dep) => {
+        clearTimeout(metropid_util[side].staleTimeout);
+        metropid_util[side].staleTimeout = setTimeout(metropid_stale, METROPID_STALE_MS, side);
+
         let newDep = _.pick(dep, ["disp_scheduled", "disp_destination", "disp_ttd", "disp_detail"]);
         if (!(_.isEqual(metropid_util[side].currentDep, newDep))) {
             metropid_util[side].currentDep = newDep
@@ -247,6 +259,7 @@ load.metropid = function (side, data) {
 
 unload.metropid = function (side) {
     clearInterval(metropid_util[side].interval);
+    clearTimeout(metropid_util[side].staleTimeout);
     clearTimeout(descScrollTimeouts[side]);
 };
 
