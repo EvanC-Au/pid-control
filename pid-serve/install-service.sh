@@ -10,9 +10,16 @@ fail() { echo "$1" >&2; exit 1; }
 node=$(command -v node) || fail "Node.js isn't installed."
 [ -f config.json ] || fail "config.json not found. Copy config.example.json to config.json and fill it in."
 [ -d node_modules ] || fail "node_modules not found. Run 'npm install' first."
-if ! systemctl is-active --quiet pid-serve && ss -ltnH 'sport = :3000' | grep -q .; then
-    fail "Something is already using port 3000. If you started pid-serve by hand, stop it first."
+
+# Check that port 80 is free, or already being used by this service
+service_pid=$(systemctl show -p MainPID --value pid-serve)
+if ss -ltnpH 'sport = :80' | grep -v "pid=$service_pid," | grep -q .; then
+    fail "Something else is already using port 80. If you started pid-serve by hand, stop it first."
 fi
+
+# Let programs use port 80 without being root
+echo "net.ipv4.ip_unprivileged_port_start=80" | sudo tee /etc/sysctl.d/50-pid-serve.conf > /dev/null
+sudo sysctl -q -p /etc/sysctl.d/50-pid-serve.conf
 
 sudo tee /etc/systemd/system/pid-serve.service > /dev/null <<UNIT
 [Unit]

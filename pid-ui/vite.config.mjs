@@ -47,10 +47,10 @@ export default defineConfig({
     proxy: {
       // with options: http://localhost:5173/api/bar-> http://jsonplaceholder.typicode.com/bar
       '/api': {
-        target: 'http://pid.localdomain:3000',
+        target: 'http://pid.localdomain',
       },
       '/api/state': {
-        target: 'ws://pid.localdomain:3000',
+        target: 'ws://pid.localdomain',
         ws: true,
       }
     }

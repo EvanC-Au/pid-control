@@ -8,7 +8,7 @@ const express = require('express')
 const axios = require('axios').default;
 const app = express()
 var expressWs = require('express-ws')(app);
-const port = 3000
+const port = 80   // install-service.sh allows this without root
 const sharp = require('sharp');
 const { renderPixels, renderImage } = require('js-pixel-fonts');
 const mptg = require('./mptg.json');
@@ -98,7 +98,7 @@ const optChromium = ['--kiosk',
     '--disable=gpu',
     '--display=:0',
     '--enable-logging=stderr',
-    'http://localhost:3000/display/']
+    `http://localhost:${port}/display/`]
 
 const RESPAWN_DELAY_MS = 2000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -272,6 +272,11 @@ loadWithRetry("V/Line stations", getVlineStations).then(stations => {
 
 app.use(express.json());
 app.use(express.static('public'))
+app.use(express.static(path.join(__dirname, '../pid-ui/dist')))   // The built version of pid-ui
+app.get('/', (req, res) => {
+    // Only gets here if there's no index.html in dist
+    res.status(503).send("The UI hasn't been built yet. Run update.sh, or 'npm run build' in pid-ui.");
+});
 app.use('/lib/lodash', express.static('node_modules/lodash'))
 app.use('/lib/anime', express.static('node_modules/animejs/lib'))
 

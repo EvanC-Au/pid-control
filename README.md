@@ -32,11 +32,21 @@ flowchart TB
     n8@{ shape: hex}
 ```
 
+## Setting up and updating the Pi
+
+Create `pid-serve/config.json` from `config.example.json`, then run this. Run it again whenever there's an update:
+
+```bash
+bash ~/pid-control/update.sh
+```
+
+It pulls the latest code, installs any changed dependencies, builds the UI, and restarts pid-serve if it's running as a service. The UI is then at `http://<IP address on the sign>`.
+
 ## Starting at boot
 
 pid-serve runs on the Pi as a systemd service, and starts pid-output and Chromium itself. The Pi needs to log in to an X11 desktop automatically.
 
-Once `pid-serve/config.json` is set up and `npm install` has been run in `pid-serve`:
+Once the Pi is set up as above, run this once:
 
 ```bash
 bash ~/pid-control/pid-serve/install-service.sh
@@ -45,6 +55,6 @@ bash ~/pid-control/pid-serve/install-service.sh
 | | |
 |---|---|
 | View live logs | `journalctl -u pid-serve -f` |
-| Restart, e.g. after updating | `sudo systemctl restart pid-serve` |
+| Restart | `sudo systemctl restart pid-serve` |
 | Stop, e.g. to run `node main.js` by hand | `sudo systemctl stop pid-serve` |
 | Don't start at boot | `sudo systemctl disable pid-serve` |
