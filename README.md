@@ -18,7 +18,7 @@ flowchart TB
         n8["`**Chromium**</b>**<br>Displays output HTML5, managed by pid-serve`"]
   end
  subgraph s3["Teensy"]
-        n6["`**pid-uc**<br>Controls LED drivers on PID hardware<br>*Adruino/PlatformIO/C++*`"]
+        n6["`**pid-teensy**<br>Controls LED drivers on PID hardware<br>*Adruino/PlatformIO/C++*`"]
   end
     n7 -- Bitmap over Serial --> n6
     n5 <-- RESTful JSON --> n2
