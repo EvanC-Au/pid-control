@@ -1,0 +1,142 @@
+<script setup>
+import { provide, ref, inject, onMounted, watchEffect} from 'vue'
+import { defaults as _defaults, set as _set, merge as _merge, pick as _pick } from 'lodash'
+
+const axios = inject('axios')  // inject axios
+
+const tab = ref("sidea");
+const modes = ref();
+const prideMessages = ref([0]);
+const state = ref({
+  'linked': true,
+  'sideA': {
+    'mode': 'blank',
+    'data': {}
+  },
+  'sideB': {
+    'mode': 'blank',
+    'data': {}
+  }
+});
+
+const savePending = ref(false);
+const refreshPending = ref(false);
+
+provide('modes', modes);
+provide('prideMessages', prideMessages);
+provide('state', state);
+
+function loadStatics() {
+  axios.get('/api/modes').then((response) => {
+    modes.value = response.data;
+
+    let dataTemplate = {};
+    modes.value.forEach((mode) => {
+      dataTemplate = _set(dataTemplate, mode.id, {});
+    });
+
+    _defaults(state.value.sideA.data, dataTemplate);
+    _defaults(state.value.sideB.data, dataTemplate);
+
+  });
+  axios.get('/api/pride').then((response) => {
+    prideMessages.value = response.data;;
+  })
+
+
+}
+
+function getState() {
+  axios.get('/api/state').then((response) => {
+    state.value = _merge(state.value, response.data);
+  });
+}
+
+function saveState() {
+  let paths = [
+    'linked',
+    'sideA.mode',
+    'sideA.data.' + state.value.sideA.mode
+  ];
+
+  if (!state.value.linked) {
+    paths.push('sideB.mode');
+    paths.push('sideB.data.' + state.value.sideB.mode);
+  }
+  axios.put('/api/state', _pick(state.value, paths));
+}
+
+watchEffect(() => {
+  if (state.value.linked) {
+    tab.value="sidea";
+  }
+});
+
+onMounted(() => {
+  loadStatics();
+  getState();
+});
+
+</script>
+
+<style>
+  @import './assets/main.css';
+</style>
+
+<template>
+  <v-app>
+    <v-main>
+      <v-app-bar :elevation="2" color="primary">
+        <v-app-bar-title>PID Controller</v-app-bar-title>
+        <v-btn stacked>
+          <v-badge dot color="orange" location="bottom end" v-model="refreshPending">
+          <v-icon @click="saveState">mdi-refresh</v-icon>
+          </v-badge>
+        </v-btn>
+        <v-btn icon>
+          <v-badge dot color="orange" location="bottom end" v-model="savePending">
+          <v-icon @click="saveState">mdi-content-save</v-icon>
+          </v-badge>
+        </v-btn>
+
+        <v-btn icon>
+          <v-icon>mdi-cog</v-icon>
+          <v-menu activator="parent">
+            <v-list>
+              <v-list-item>
+                <v-list-item-title @click="axios.get('/api/sys/reload')">Reload Display</v-list-item-title>
+              </v-list-item>
+              <v-list-item>
+                <v-list-item-title @click="axios.get('/api/sys/reboot')">Reboot</v-list-item-title>
+              </v-list-item>
+              <v-list-item>
+                <v-list-item-title @click="axios.get('/api/sys/shutdown')">Shut Down</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+        </v-btn>
+
+
+      </v-app-bar>
+      <v-card>
+        <v-tabs v-model="tab" bg-color="primary" fixed-tabs>
+          <v-tab value="sidea" ref="tabA">Side A</v-tab>
+          <v-checkbox false-icon="mdi-link-variant-off" true-icon="mdi-link-variant" title="Link sides" v-model="state.linked"></v-checkbox>
+          <v-tab value="sideb" :disabled="state.linked">Side B</v-tab>
+        </v-tabs>
+
+        <v-card-text>
+          <v-tabs-window v-model="tab">
+            <v-tabs-window-item value="sidea">
+              <Side id="sidea" v-model="state.sideA" />
+            </v-tabs-window-item>
+
+            <v-tabs-window-item value="sideb">
+              <Side id="sideb" v-model="state.sideB" />
+            </v-tabs-window-item>
+          </v-tabs-window>
+        </v-card-text>
+      </v-card>
+    </v-main>
+  </v-app>
+</template>
