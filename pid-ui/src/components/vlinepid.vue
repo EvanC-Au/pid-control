@@ -27,12 +27,11 @@ axios.get('/api/ptv/stations/vline').then((response) => {
     <v-expansion-panel-text>
         <v-combobox label="Station" :items="stations" item-title="name" item-value="id"
             auto-select-first="exact" v-model="model.station"></v-combobox>
-        <v-radio-group inline v-model="model.filter" hint="Up is towards Melbourne, down is away from it" persistent-hint>
+        <v-radio-group inline v-model="model.filter">
             <v-radio label="All" value="all"></v-radio>
             <v-radio label="Up" value="up"></v-radio>
             <v-radio label="Down" value="down"></v-radio>
         </v-radio-group>
-        <v-switch label="Show countdown" color="primary" v-model="model.countdown"
-            hint="Minutes until the train is scheduled to depart. The real signs only showed the time" persistent-hint></v-switch>
+        <v-switch label="Show countdown" color="primary" v-model="model.countdown"></v-switch>
     </v-expansion-panel-text>
 </template>
