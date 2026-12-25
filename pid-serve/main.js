@@ -15,6 +15,7 @@ const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
 const stationNameReplacements = require('./station-replacements.json');
+const { isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -246,6 +247,8 @@ loadWithRetry("Metro stations", getMetroStations).then(stations => {
     ptvstatic_keyMetroStations.fss = _.find(ptvstatic_metrostations, { "name": "Flinders Street" })?.id;
     ptvstatic_keyMetroStations.mce = _.find(ptvstatic_metrostations, { "name": "Melbourne Central" })?.id;
     ptvstatic_keyMetroStations.sss = _.find(ptvstatic_metrostations, { "name": "Southern Cross" })?.id;
+    ptvstatic_keyMetroStations.fgs = _.find(ptvstatic_metrostations, { "name": "Flagstaff" })?.id;
+    ptvstatic_keyMetroStations.par = _.find(ptvstatic_metrostations, { "name": "Parliament" })?.id;
     ptvstatic_keyMetroStations.thl = _.find(ptvstatic_metrostations, { "name": "Town Hall" })?.id;
 })
 
@@ -442,18 +445,6 @@ app.get('/api/ptv/stations/metro', (cReq, cRes) => {
 
 app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
-    const getSingleSkip = (pattern) => {
-        if (!pattern || !pattern.departures || !Array.isArray(pattern.departures)) {
-            return null;
-        }
-        for (const departure of pattern.departures) {
-            if (departure.skipped_stops && departure.skipped_stops.length > 0) {
-                return departure.skipped_stops[0];
-            }
-        }
-        return null;
-    };
-
     async function getDeparture() {
         // This endpoint is pre-processed on the proxy
         const ptvdata = (await ptv.get(`departures/route_type/0/stop/${cReq.params.stopid}`)).data;
@@ -517,28 +508,29 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
             const run = (await ptv.get(`runs/${dep.run_ref}?expand=All`)).data.runs[0];
 
-            let dest = run.destination_name.toUpperCase();
+            let dest = run.destination_name.trim().toUpperCase();   // PTV can include a trailing space
 
             // Get the stopping pattern, sort it, then filter it down to only include remaining stops
             const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
             pattern.departures = _.sortBy(pattern.departures, 'departure_sequence');
-            const startIndex = _.findIndex(pattern.departures, { 'stop_id': dep.stop_id });
+            const cityCircle = isCityCircle(pattern.departures, ptvstatic_keyMetroStations);
+            // Some trains stop at the same station twice, so match the time as well
+            let startIndex = _.findIndex(pattern.departures, _.pick(dep, ['stop_id', 'scheduled_departure_utc']));
+            if (startIndex < 0) {
+                startIndex = _.findIndex(pattern.departures, { 'stop_id': dep.stop_id });
+            }
             if (startIndex >= 0) {
                 pattern.departures = pattern.departures.slice(startIndex);
             }
 
-            let expressCount = 0;
-            pattern.departures.forEach(stop => {
-                if (stop.skipped_stops && stop.skipped_stops.length > 0) {
-                    expressCount += stop.skipped_stops.length;
-                }
-            });
+            const { sss, fgs, mce, par } = ptvstatic_keyMetroStations;
+            const atLoopStation = _.includes([sss, fgs, mce, par], dep.stop_id);
 
             switch (dest) {
                 case "PARLIAMENT":
                 case "FLAGSTAFF":
-                    // If the run goes via FSS, should show "FLINDERS ST"
-                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.fss })) {
+                    // If the run is yet to go via FSS, should show "FLINDERS ST"
+                    if (_.some(_.tail(pattern.departures), { "stop_id": ptvstatic_keyMetroStations.fss })) {
                         dep.disp_destination = "FLINDERS ST"
                     } else {
                         dep.disp_destination = dest;
@@ -546,8 +538,10 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                     break;
                 case "FLINDERS STREET":
                 case "SOUTHERN CROSS":
-                    // If the run includes a stop at MCE, should show "CITY LOOP"
-                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.mce })) {
+                    // If the run includes a stop at MCE, should show "CITY LOOP",
+                    // except that the loop stations themselves show "FLINDERS ST"
+                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.mce })
+                        && !(dest === "FLINDERS STREET" && atLoopStation)) {
                         dep.disp_destination = "CITY LOOP"
                     } else {
                         dep.disp_destination = dest;
@@ -557,68 +551,30 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
                     dep.disp_destination = dest;
             }
 
+            // City Circle (CCL) trains only show as that at FSS itself, then "FLINDERS ST" around the loop
+            if (cityCircle) {
+                dep.disp_destination = dep.stop_id === ptvstatic_keyMetroStations.fss ? "CITY CIRCLE" : "FLINDERS ST";
+            }
+
             dep.disp_destination = stationNameReplacements[dep.disp_destination] || dep.disp_destination;
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
-            const normaliseStopName = stop => {
-                const name = stop.stop_name || "";
-                if (!name) {
-                    const station = _.find(ptvstatic_metrostations, { id: stop.stop_id }) || _.find(ptvstatic_vlinestations, { id: stop.stop_id });
-                    return station ? station.name : `Stop ${stop.stop_id}`;
-                }
-                return name.replace(/ Station$/i, "");
+            const getStopName = stop => {
+                const id = stop.stop_id;
+                const name = stop.stop_name   // Only skipped stops have their own name
+                    || pattern.stops?.[id]?.stop_name
+                    || _.find(ptvstatic_metrostations, { id })?.name
+                    || _.find(ptvstatic_vlinestations, { id })?.name
+                    || `Stop ${id}`;
+                return name.trim().replace(/ Station$/i, "");
             };
 
-
-            if (pattern.departures.length <= 2) {
-                dep.disp_detail = "";
+            let via = describeVia(pattern.departures, ptvstatic_keyMetroStations);
+            if (via === "via Flinders St" && dep.disp_destination === "FLINDERS ST") {
+                via = "";   // Already shown as the destination
             }
-            else if (expressCount === 0) {
-                dep.disp_detail = "Stops All Stations";
-            } else if (expressCount === 1) {
-                dep.disp_detail = "Stops all stations except " + normaliseStopName(getSingleSkip(pattern));
-            } else if (expressCount > 1) {
-                let prefix = "";
-                if (expressCount <= 5) {
-                    prefix = "Limited Express\n";
-                } else {
-                    prefix = "Express\n";
-                }
-
-                let segments = [];
-                let remainingStops = pattern.departures;
-                let skippedLast = false;
-
-                while (remainingStops.length > 0) {
-                    if (remainingStops[0].skipped_stops && remainingStops[0].skipped_stops.length > 0) {
-                        let thisStop = pattern.stops[remainingStops[0].stop_id].stop_name;
-                        let nextStop = pattern.stops[remainingStops[1].stop_id].stop_name;
-                        segments.push(`runs express from ${thisStop} to ${nextStop}`);
-                        remainingStops = remainingStops.slice(1);
-                    } else {
-                        let nextExpress = _.find(remainingStops, stop => stop.skipped_stops && stop.skipped_stops.length > 0);
-                        if (!nextExpress) { // Must be last segment with no more express stops
-                            nextExpress = _.last(remainingStops);
-                            remainingStops = [];
-                            let nextStop = pattern.stops[nextExpress.stop_id].stop_name;
-                            segments.push(`then stops all stations to ${nextStop}`);
-                        } else {
-                            remainingStops = _.slice(remainingStops, _.indexOf(remainingStops, nextExpress));
-                            let nextStop = pattern.stops[nextExpress.stop_id].stop_name;
-                            segments.push(`stops all stations to ${nextStop}`);
-                        }
-
-                    }
-                }
-
-                let text = _.upperFirst(segments.join(", "));
-
-                dep.disp_detail = `${prefix}${text}`;
-
-            } else {
-                dep.disp_detail = "";
-            }
+            dep.disp_detail = describePattern(pattern.departures, getStopName, via);
         }
 
         return dep
