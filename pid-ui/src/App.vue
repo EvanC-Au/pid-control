@@ -1,5 +1,6 @@
 <script setup>
 import { provide, ref, inject, onMounted, watchEffect} from 'vue'
+import Brightness from './components/Brightness.vue'
 import { defaults as _defaults, merge as _merge, pick as _pick } from 'lodash'
 
 const axios = inject('axios')  // inject axios
@@ -96,6 +97,8 @@ onMounted(() => {
           <v-icon>mdi-content-save</v-icon>
           </v-badge>
         </v-btn>
+
+        <Brightness />
 
         <v-btn icon>
           <v-icon>mdi-cog</v-icon>

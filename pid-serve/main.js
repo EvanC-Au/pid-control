@@ -19,6 +19,7 @@ const { tidyVlineStops, isCityCircle, describeVia, describePattern } = require('
 const { layoutServices } = require('./smartbus.js');
 const clips = require('./clips.js');
 const { createAirportFid } = require('./airport.js');
+const { createBrightness } = require('./brightness.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -42,6 +43,7 @@ const ptv = axios.create({
 });
 
 const airportFid = createAirportFid({ apiKey: config.aeroapiKey });
+const brightness = createBrightness();
 
 var shuttingDown = false;
 
@@ -200,6 +202,7 @@ function shutdown() {
     }
     console.log("pid-serve: Stopping...");
     shuttingDown = true;
+    brightness.flush();  // Save it now if it's just been changed
     if (children.size === 0) {
         process.exit(0);
     }
@@ -421,6 +424,16 @@ app.put('/api/state', (req, res) => {
             `Pushing updated state. Linked: ${state.linked} / Side A: ${state.sideA.mode} / Side B: ${state.sideB.mode}`)
     }
     res.json(state);
+});
+
+app.get('/api/brightness', (req, res) => { res.json(brightness.get()) });
+
+app.put('/api/brightness', (req, res) => {
+    if (!brightness.set(req.body.percent)) {
+        res.status(400).json({ error: "percent must be a number" });
+        return;
+    }
+    res.json(brightness.get());
 });
 
 app.get('/api/sys/reload', (req, res) => {
