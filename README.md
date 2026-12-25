@@ -18,7 +18,7 @@ flowchart TB
         n8["`**Chromium**</b>**<br>Displays output HTML5, managed by pid-serve`"]
   end
  subgraph s3["Teensy"]
-        n6["`**pid-teensy**<br>Controls LED drivers on PID hardware<br>*Adruino/PlatformIO/C++*`"]
+        n6["`**pid-teensy**<br>Controls LED drivers on PID hardware<br>*Arduino/PlatformIO/C++*`"]
   end
     n7 -- Bitmap over Serial --> n6
     n5 <-- RESTful JSON --> n2
@@ -32,11 +32,69 @@ flowchart TB
     n8@{ shape: hex}
 ```
 
+## What it can show
+
+- **Metro Platform PID**, **V/Line PID** and **Smartbus PID**: the next departures from any station or stop, with live times where PTV has them
+- **Airport FID**: the next flights from an airport
+- **Video Clips**: animated GIFs, converted to on/off dots
+- **Free Text**, **PRIDE messages**, the Pi's **IP address**, or nothing
+
+The two sides can show the same thing or be set separately.
+
+## Hardware
+
+The sign has two sides, each with 120 x 14 LEDs that are either on or off. The original controller is replaced by:
+
+- A **Raspberry Pi 4 Model B**, running 64-bit Raspberry Pi OS with an X11 desktop and Chromium. Tested on Debian 12
+- A **Teensy 4.1**, which drives the sign's LED driver boards
+
+The Pi sends about 33 frames a second to the Teensy over a serial link at 1,000,000 baud, from `/dev/ttyAMA3` to `Serial2` on the Teensy. Each frame is 420 bytes, one bit for each LED. The Teensy lights one row in seven at a time, for 200 µs each.
+
+| Raspberry Pi | Teensy 4.1 |
+|---|---|
+| GPIO 4 (physical pin 7), `TXD3` | Pin 7, `RX2` |
+| GPIO 12 (physical pin 32), `TXD5` | Pin 28, `RX7` |
+| Any ground pin | `GND` |
+
+The second one, `/dev/ttyAMA5` to `Serial7`, is for setting the brightness.
+
+To turn on both serial ports, add this to `/boot/firmware/config.txt` on the Pi, then restart it:
+
+```ini
+dtoverlay=uart3
+dtoverlay=uart5
+```
+
+The Teensy connects to the sign's driver boards like this:
+
+| Teensy pin | Signal |
+|---|---|
+| 23 | Row data clock |
+| 22 | Row data strobe (latch) |
+| 21, 20 | Row data for side A, top and bottom lines |
+| 19, 18 | Row data for side B, top and bottom lines |
+| 17, 16, 15 | Row select, bits 0 to 2 |
+| 14 | LED enable (active low). PWM sets the brightness |
+
+To program the Teensy, open `pid-teensy` in [PlatformIO](https://platformio.org/) and upload it.
+
 ## Setting up and updating the Pi
 
-The Pi needs Node.js 24.
+> [!WARNING]
+> The web interface has no login. Anyone on the same network can change the sign, or restart or shut down the Pi. Only use it on a network you trust, and never open it to the internet.
 
-Create `pid-serve/config.json` from `config.example.json`. The Airport FID needs a key for [FlightAware's AeroAPI](https://www.flightaware.com/commercial/aeroapi/); the Personal tier has US$5 of free use a month, and pid-serve stops at US$4.50.
+You'll need:
+
+- Node.js 24
+- [apiproxy](https://github.com/EvanC-Au/apiproxy) running somewhere, with your own PTV API key, for the train, tram and bus modes
+
+Get the code:
+
+```bash
+git clone https://github.com/EvanC-Au/pid-control.git ~/pid-control
+```
+
+Create `pid-serve/config.json` from `config.example.json`, with the address and login for your apiproxy. The Airport FID needs a key for [FlightAware's AeroAPI](https://www.flightaware.com/commercial/aeroapi/); the Personal tier has US$5 of free use a month, and pid-serve stops at US$4.50.
 
 Then run this. Run it again whenever there's an update:
 
@@ -62,3 +120,25 @@ bash ~/pid-control/pid-serve/install-service.sh
 | Restart | `sudo systemctl restart pid-serve` |
 | Stop, e.g. to run `node main.js` by hand | `sudo systemctl stop pid-serve` |
 | Don't start at boot | `sudo systemctl disable pid-serve` |
+
+## Changing pid-output
+
+The repository includes pid-output already built for the Pi. After changing it, build it again with Go:
+
+```bash
+cd pid-output
+GOOS=linux GOARCH=arm64 go build -o output
+```
+
+## Credits
+
+- The font is by [Melbourne's Public Transport Gallery](https://melbournesptgallery.weebly.com/fonts.html), with a few symbols added
+- Train, tram and bus data: Source: Licensed from Public Transport Victoria under a [Creative Commons Attribution 4.0 International Licence](https://creativecommons.org/licenses/by/4.0/)
+- Flight data is from [FlightAware](https://www.flightaware.com/)'s AeroAPI
+- Airport names are based on [OurAirports](https://ourairports.com/data/) and [Wikidata](https://www.wikidata.org/)
+
+This is a hobby project. It isn't connected to or endorsed by Public Transport Victoria, Metro Trains, V/Line, FlightAware or any airport.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The font isn't covered by it: that belongs to Melbourne's Public Transport Gallery.

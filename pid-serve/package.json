@@ -6,8 +6,8 @@
   "scripts": {
     "start": "node main.js"
   },
-  "author": "",
-  "license": "ISC",
+  "author": "Evan Cottle",
+  "license": "MIT",
   "engines": {
     "node": ">=24"
   },
