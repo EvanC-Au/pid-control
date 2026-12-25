@@ -24,6 +24,7 @@ import metropid from './metropid.vue'
 import vlinepid from './vlinepid.vue'
 import smartbus from './smartbus.vue'
 import clips from './clips.vue'
+import airport from './airport.vue'
 
 
 export default defineComponent({
@@ -35,6 +36,7 @@ export default defineComponent({
     vlinepid,
     smartbus,
     clips,
+    airport,
   },
 });
 </script>

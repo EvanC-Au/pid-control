@@ -5,3 +5,5 @@ config.json
 state.json
 state.json.tmp
 clips/
+aeroapi-usage.json
+aeroapi-usage.json.tmp

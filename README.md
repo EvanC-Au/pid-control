@@ -36,7 +36,9 @@ flowchart TB
 
 The Pi needs Node.js 24.
 
-Create `pid-serve/config.json` from `config.example.json`, then run this. Run it again whenever there's an update:
+Create `pid-serve/config.json` from `config.example.json`. The Airport FID needs a key for [FlightAware's AeroAPI](https://www.flightaware.com/commercial/aeroapi/); the Personal tier has US$5 of free use a month, and pid-serve stops at US$4.50.
+
+Then run this. Run it again whenever there's an update:
 
 ```bash
 bash ~/pid-control/update.sh

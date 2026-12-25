@@ -37,8 +37,7 @@
     {
         "id": "airport",
         "view": "airport",
-        "name": "Airport FID",
-        "unavailable": true
+        "name": "Airport FID"
     },
     {
         "id": "clips",

@@ -454,6 +454,87 @@ unload.clips = function (side) {
 };
 
 
+const AIRPORT_PAGE_MS = 7000;
+const AIRPORT_REFRESH_MS = 30000;   // The server decides when to really get new flights
+var airport_util = { sideA: {}, sideB: {} };
+
+async function airport_draw(util, side, page) {
+    const lines = page.lines.map(pieces => {
+        const line = document.createElement('div');
+        line.className = 'newscroll';
+        pieces.forEach(({ text, left }) => {
+            const img = document.createElement('img');
+            img.className = 'abs';
+            img.style.left = `${left}px`;
+            img.src = getTextURL(text);
+            line.append(img);
+        });
+        return line;
+    });
+    // Have it all ready first, so that both lines scroll in together
+    const images = lines.flatMap(line => [...line.children]);
+    await Promise.all(images.map(img => img.decode().catch(() => { })));
+    if (util.stopped) {
+        return;
+    }
+    anime.remove(util.lines);
+    anime.set(lines, { translateY: 8 });
+    document.querySelectorAll(`#${side} .smartbus_line`).forEach((line, i) => line.replaceChildren(lines[i]));
+    util.lines = lines;
+    anime({ targets: lines, translateY: 0, duration: 300, easing: 'steps(8)' });
+}
+
+async function airport_run(util, side, path) {
+    let pages = [];
+    let refreshed = -Infinity;
+    let index = -1;
+    let shown = null;
+
+    while (!util.stopped) {
+        if (performance.now() - refreshed >= AIRPORT_REFRESH_MS) {
+            try {
+                const res = await fetch(path);
+                if (!res.ok) {
+                    throw new Error(`request failed: ${res.status}`);
+                }
+                pages = await res.json();
+                refreshed = performance.now();
+                // Carry on from the flight that's showing. If it has left, the next one takes its place
+                const position = _.findIndex(pages, { key: shown?.key });
+                index = position >= 0 ? position : index - 1;
+            } catch (e) {
+                // Keep going through the flights we have
+                console.error("Failed to refresh flights:", e.message);
+            }
+        }
+        if (pages.length && !util.stopped) {
+            index = (Math.max(index, -1) + 1) % pages.length;
+            if (!_.isEqual(shown, pages[index])) {
+                shown = pages[index];
+                await airport_draw(util, side, shown);
+            }
+        }
+        await new Promise(resolve => setTimeout(resolve, AIRPORT_PAGE_MS));
+    }
+}
+
+load.airport = function (side, data) {
+    const util = { stopped: false, lines: [] };
+    airport_util[side] = util;
+    const query = new URLSearchParams({ terminal: data.terminal || "", count: data.count || "" });
+    loadView('airport', side).then(() => {
+        if (!util.stopped) {
+            airport_run(util, side, `/api/airports/${data.airport?.icao || "none"}/departures?${query}`);
+        }
+    });
+};
+
+unload.airport = function (side) {
+    airport_util[side].stopped = true;
+    anime.remove(airport_util[side].lines);
+};
+
+
 // What each side is showing now
 var current = {
     sideA: { mode: 'ip' },

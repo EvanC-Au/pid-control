@@ -18,6 +18,7 @@ const stationNameReplacements = require('./station-replacements.json');
 const { tidyVlineStops, isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
 const { layoutServices } = require('./smartbus.js');
 const clips = require('./clips.js');
+const { createAirportFid } = require('./airport.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -39,6 +40,8 @@ const ptv = axios.create({
         password: config.apiproxy.password
     }
 });
+
+const airportFid = createAirportFid({ apiKey: config.aeroapiKey });
 
 var shuttingDown = false;
 
@@ -882,6 +885,29 @@ app.put('/api/clips/:name', express.raw({ type: () => true, limit: '100mb' }), (
 
 app.delete('/api/clips/:name', (cReq, cRes) => handleClips(cRes, () =>
     clips.deleteClip(cReq.params.name)));
+
+
+app.get('/api/airports', (cReq, cRes) => { cRes.json(airportFid.listAirports()) });
+app.get('/api/airports/:icao/terminals', (cReq, cRes) => { cRes.json(airportFid.listTerminals(cReq.params.icao)) });
+
+app.get('/api/airports/usage', (cReq, cRes) => {
+    try {
+        cRes.json(airportFid.getUsage());
+    } catch (e) {
+        console.error(`pid-serve: Failed to get AeroAPI usage: ${e.message}`);
+        cRes.status(500).json({ error: "Failed to get AeroAPI usage" });
+    }
+});
+
+// The pages for the Airport FID to go through, one for each flight
+app.get('/api/airports/:icao/departures', (cReq, cRes) => {
+    airportFid.getPages(cReq.params.icao, cReq.query.terminal, cReq.query.count).then(pages => {
+        cRes.json(pages);
+    }).catch(e => {
+        console.error(`pid-serve: Failed to get airport departures: ${e.message}`);
+        cRes.status(500).json({ error: "Failed to get airport departures" });
+    });
+});
 
 
 function updateState() {
