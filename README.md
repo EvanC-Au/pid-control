@@ -34,6 +34,8 @@ flowchart TB
 
 ## Setting up and updating the Pi
 
+The Pi needs Node.js 24.
+
 Create `pid-serve/config.json` from `config.example.json`, then run this. Run it again whenever there's an update:
 
 ```bash
