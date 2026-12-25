@@ -1,4 +1,4 @@
-// Works out the wording of a Metro train's stopping pattern, following the real signs
+// Works out the wording of a train's stopping pattern, following the real signs
 
 const _ = require('lodash');
 
@@ -73,4 +73,44 @@ function describePattern(departures, getName, via = "") {
     return withVia(`${headline}\n${_.upperFirst(segments.join(", "))}`);
 }
 
-module.exports = { isCityCircle, describeVia, describePattern };
+// Rough distance between two stops; only good for comparing with others
+function distance(a, b) {
+    const scale = Math.cos(a.stop_latitude * Math.PI / 180);
+    return Math.hypot(a.stop_latitude - b.stop_latitude, (a.stop_longitude - b.stop_longitude) * scale);
+}
+
+// Tidy up the stops of a V/Line train so that describePattern can be used on them.
+// locations: the pattern's stops by ID, with their latitude and longitude
+function tidyVlineStops(departures, locations) {
+    const stops = [];
+    const misplaced = [];
+    departures.forEach(stop => {
+        // The skipped stops include coach stops, e.g. "Ballan Station/Atkinson St"
+        const skipped = _.filter(stop.skipped_stops, skip => / Railway Station\s*$/.test(skip.stop_name));
+        const previous = _.last(stops);
+        if (previous?.stop_id === stop.stop_id) {
+            // Trains that wait at a station can be listed as stopping there twice. Keep the later time.
+            // Any stations "skipped" between the two are really ones from further along the line
+            misplaced.push(...previous.skipped_stops.map(skip => ({ skip, after: stops.length - 1 })));
+            stops[stops.length - 1] = { ...stop, skipped_stops: skipped };
+        } else {
+            stops.push({ ...stop, skipped_stops: skipped });
+        }
+    });
+
+    // Put each misplaced station between the two stops where it's the least out of the way
+    misplaced.forEach(({ skip, after }) => {
+        const detour = i => {
+            const from = locations[stops[i].stop_id];
+            const to = locations[stops[i + 1].stop_id];
+            return distance(from, skip) + distance(skip, to) - distance(from, to);
+        };
+        const best = _.minBy(_.range(after, stops.length - 1), detour);
+        if (best !== undefined) {
+            stops[best].skipped_stops.push(skip);
+        }
+    });
+    return stops;
+}
+
+module.exports = { tidyVlineStops, isCityCircle, describeVia, describePattern };

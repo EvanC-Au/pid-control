@@ -6,7 +6,7 @@
 | pridemsg | PRIDE Fixed Message | Need to add scrolling, more messages|
 | metropid | Metro Platform PID | 
 | smartbus | Smartbus PID
-| vlinepid | V/Line PID
+| vlinepid | V/Line PID | Implemented, same as Metro. Scheduled times only |
 | airport | Airport FID
 | astley | Never Gonna Give You Up | Replace with clips
 | clips | Video clips - Rick, Doom, animations

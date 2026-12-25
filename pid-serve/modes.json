@@ -32,9 +32,8 @@
     },
     {
         "id": "vlinepid",
-        "view": "vlinepid",
-        "name": "V/Line PID",
-        "unavailable": true
+        "view": "metropid",
+        "name": "V/Line PID"
     },
     {
         "id": "airport",

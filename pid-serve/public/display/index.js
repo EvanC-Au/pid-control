@@ -30,8 +30,8 @@ async function getPride() {
     return pride;
 }
 
-async function getDeparture(stopid, filter) {
-    const res = await fetch(`/api/ptv/nextdeparture/metro/${stopid}/${filter}`)
+async function getDeparture(path) {
+    const res = await fetch(`/api/ptv/nextdeparture/${path}`)
     if (!res.ok) {
         throw new Error(`Next departure request failed: ${res.status}`);
     }
@@ -155,6 +155,7 @@ unload.pridemsg = function (side) {
 };
 
 
+// Used by both Metro PID and V/Line PID
 var metropid_util = {
     sideA: {
         settings: {},
@@ -184,7 +185,7 @@ function metropid_stale(side) {
 function metropid_refresh(side) {
 
     const settings = metropid_util[side].settings;
-    getDeparture(settings.station.id, metropid_util[side].filter).then((dep) => {
+    getDeparture(metropid_util[side].path).then((dep) => {
         if (metropid_util[side].settings !== settings) {
             return; // The mode or station was changed while we were waiting
         }
@@ -214,8 +215,8 @@ function metropid_refresh(side) {
                 metropid_util[side].elem.ttd.src = getTextURL(dep.disp_ttd);
                 metropid_util[side].elem.desc.src = getTextURL(dep.disp_detail);
             } else {
-                metropid_util[side].elem.sched.src = getTextURL("NO TRAINS DEPART");
-                metropid_util[side].elem.desc.src = getTextURL("FROM THIS PLATFORM");
+                metropid_util[side].elem.sched.src = getTextURL(metropid_util[side].noTrains[0]);
+                metropid_util[side].elem.desc.src = getTextURL(metropid_util[side].noTrains[1]);
                 metropid_util[side].elem.dest.src = getBlankURL();
                 metropid_util[side].elem.ttd.src = getBlankURL();
             }
@@ -235,8 +236,11 @@ function metropid_refresh(side) {
     })
 }
 
-load.metropid = function (side, data) {
+// path: where to get the next departure from. noTrains: the two lines to show when there isn't one
+function metropid_load(side, data, path, noTrains) {
     metropid_util[side].settings = data;
+    metropid_util[side].path = path;
+    metropid_util[side].noTrains = noTrains;
     metropid_util[side].currentDep = null;  // Nothing shown yet, so the first refresh always draws
     loadView('metropid', side).then(() => {
         if (metropid_util[side].settings !== data) {
@@ -251,18 +255,20 @@ load.metropid = function (side, data) {
         metropid_util[side].elem.ttd.src = getTextURL(" ");
         metropid_util[side].elem.desc.src = getTextURL(" ");
 
-
-        metropid_util[side].filter = metropid_util[side].settings.filter;
-        if (metropid_util[side].filter == "plat") {
-            metropid_util[side].filter = metropid_util[side].settings.plats;
-        }
-        metropid_util[side].filter = metropid_util[side].filter || "all";
-
         metropid_refresh(side);
 
         metropid_util[side].interval = setInterval(metropid_refresh, 20000, side);
 
     });
+}
+
+load.metropid = function (side, data) {
+    const filter = (data.filter == "plat" ? data.plats : data.filter) || "all";
+    metropid_load(side, data, `metro/${data.station?.id}/${filter}`, ["NO TRAINS DEPART", "FROM THIS PLATFORM"]);
+};
+
+load.vlinepid = function (side, data) {
+    metropid_load(side, data, `vline/${data.station?.id}/${data.filter || "all"}?countdown=${data.countdown}`, ["Welcome to", data.station?.name]);
 };
 
 unload.metropid = function (side) {
@@ -273,6 +279,8 @@ unload.metropid = function (side) {
         stopDescScroll(metropid_util[side].elem.desc);
     }
 };
+
+unload.vlinepid = unload.metropid;
 
 
 // What each side is showing now

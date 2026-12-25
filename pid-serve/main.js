@@ -15,7 +15,7 @@ const mptg = require('./mptg.json');
 const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
 const stationNameReplacements = require('./station-replacements.json');
-const { isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
+const { tidyVlineStops, isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -254,6 +254,7 @@ loadWithRetry("Metro stations", getMetroStations).then(stations => {
 
 
 
+// Includes the coach stops on V/Line's routes
 async function getVlineStations() {
     const routes = await ptv.get("routes?route_types=3");
     const stations = [];
@@ -443,6 +444,17 @@ app.get('/api/ptv/stations/metro', (cReq, cRes) => {
 
 
 
+// The name to show for a stop in a stopping pattern
+function getStopName(stop, pattern) {
+    const id = stop.stop_id;
+    const name = stop.stop_name   // Only skipped stops have their own name
+        || pattern.stops?.[id]?.stop_name
+        || _.find(ptvstatic_metrostations, { id })?.name
+        || _.find(ptvstatic_vlinestations, { id })?.name
+        || `Stop ${id}`;
+    return name.trim().replace(/( Railway)? Station$/i, "");
+}
+
 app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
     async function getDeparture() {
@@ -560,21 +572,11 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
-            const getStopName = stop => {
-                const id = stop.stop_id;
-                const name = stop.stop_name   // Only skipped stops have their own name
-                    || pattern.stops?.[id]?.stop_name
-                    || _.find(ptvstatic_metrostations, { id })?.name
-                    || _.find(ptvstatic_vlinestations, { id })?.name
-                    || `Stop ${id}`;
-                return name.trim().replace(/ Station$/i, "");
-            };
-
             let via = describeVia(pattern.departures, ptvstatic_keyMetroStations);
             if (via === "via Flinders St" && dep.disp_destination === "FLINDERS ST") {
                 via = "";   // Already shown as the destination
             }
-            dep.disp_detail = describePattern(pattern.departures, getStopName, via);
+            dep.disp_detail = describePattern(pattern.departures, stop => getStopName(stop, pattern), via);
         }
 
         return dep
@@ -589,8 +591,95 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 });
 
 
+// Only the railway stations, with just their names
 app.get('/api/ptv/stations/vline', (cReq, cRes) => {
-    cRes.json(ptvstatic_vlinestations);
+    cRes.json(ptvstatic_vlinestations
+        .filter(stop => / Railway$/.test(stop.name))   // " Station" is already removed
+        .map(stop => ({ id: stop.id, name: stop.name.replace(/ Railway$/, "") })));
+});
+
+
+// PTV only has scheduled times for V/Line, and some of its responses are large and slow,
+// so keep them for a while instead of asking again at every refresh
+const VLINE_CACHE_MS = 5 * 60 * 1000;
+const vlineCache = new Map();
+
+async function getVlineData(url) {
+    const now = Date.now();
+    vlineCache.forEach((entry, key) => {
+        if (now - entry.time > VLINE_CACHE_MS) {
+            vlineCache.delete(key);
+        }
+    });
+    if (!vlineCache.has(url)) {
+        vlineCache.set(url, { time: now, data: (await ptv.get(url)).data });
+    }
+    return vlineCache.get(url).data;
+}
+
+const VLINE_LOOKAHEAD_MS = 6 * 60 * 60 * 1000;
+const VLINE_DIRECTION_UP = 1;   // Towards Melbourne, on every route that goes there. Down has a different ID for each route
+
+// The next V/Line train, or false if there isn't one in the next 6 hours. Add ?countdown=true to include the minutes.
+// PTV doesn't give platforms for V/Line, so the filter is "all", "up" (towards Melbourne) or "down"
+app.get('/api/ptv/nextdeparture/vline/:stopid/:filter', (cReq, cRes) => {
+
+    async function getDeparture() {
+        const stopId = Number(cReq.params.stopid);
+        const countdown = cReq.query.countdown === "true";
+        if (!stopId) {
+            throw new Error("no station selected");
+        }
+
+        const ptvdata = await getVlineData(`departures/route_type/3/stop/${stopId}?look_backwards=false&max_results=10`);
+        const getTTD = dep => Math.round((Date.parse(dep.scheduled_departure_utc) - Date.now()) / 60000);
+
+        const times = _(ptvdata.departures)
+            // Only trains (VTR), not coaches (VCH), and not the ones that only drop off here (DOO)
+            .filter(dep => /VTR/.test(dep.flags) && !/DOO/.test(dep.flags))
+            .filter(dep => cReq.params.filter === "all"
+                || (cReq.params.filter === "up") === (dep.direction_id === VLINE_DIRECTION_UP))
+            .filter(dep => getTTD(dep) >= 0 && Date.parse(dep.scheduled_departure_utc) - Date.now() <= VLINE_LOOKAHEAD_MS)
+            .groupBy('scheduled_departure_utc')
+            .toPairs().sortBy(0).map(1)
+            .value();
+
+        for (const deps of times) {
+            const trains = await Promise.all(deps.map(async dep => {
+                // Run numbers are reused on other days, so PTV needs the time too
+                const pattern = await getVlineData(`pattern/run/${dep.run_ref}/route_type/3?include_skipped_stops=true&expand=Stop&date_utc=${dep.scheduled_departure_utc}`);
+                const all = _.sortBy(pattern.departures, 'departure_sequence');
+                const startIndex = _.findIndex(all, _.pick(dep, ['stop_id', 'scheduled_departure_utc']));
+                return { pattern, stops: startIndex < 0 ? [] : tidyVlineStops(all.slice(startIndex), pattern.stops) };
+            }));
+
+            // The same train can be listed once for each route it's on, some with only part of its trip.
+            // The one with the most stops is the most complete
+            const { pattern, stops } = _.maxBy(trains, train => train.stops.length);
+            if (stops.length < 2) {
+                continue;   // Ends here
+            }
+
+            const dep = { ...stops[0], ttd: getTTD(stops[0]) };
+            dep.disp_destination = getStopName(_.last(stops), pattern);
+            if (countdown && dep.disp_destination === "Southern Cross") {
+                dep.disp_destination = "Sthn Cross";   // The full name doesn't leave enough room for the minutes
+            }
+            dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm');
+            dep.disp_ttd = !countdown ? "" : dep.ttd <= 0 ? "NOW" : dep.ttd;
+            dep.disp_detail = describePattern(stops, stop => getStopName(stop, pattern));
+            return dep;
+        }
+
+        return false;
+    }
+
+    getDeparture().then(dep => {
+        cRes.json(dep);
+    }).catch(e => {
+        console.error(`pid-serve: Failed to get next V/Line departure: ${e.message}`);
+        cRes.status(502).json({ error: "Failed to get next departure" });
+    })
 });
 
 
