@@ -43,7 +43,6 @@
     {
         "id": "clips",
         "view": "clips",
-        "name": "Video Clips",
-        "unavailable": true
+        "name": "Video Clips"
     }
 ]

@@ -8,5 +8,4 @@
 | smartbus | Smartbus PID | Implemented for buses, trams and Metro trains |
 | vlinepid | V/Line PID | Implemented, same as Metro. Scheduled times only |
 | airport | Airport FID
-| astley | Never Gonna Give You Up | Replace with clips
-| clips | Video clips - Rick, Doom, animations
+| clips | Video clips | Implemented. Add GIFs in the UI, or to `pid-serve/clips` |

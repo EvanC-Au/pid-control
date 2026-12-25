@@ -23,6 +23,7 @@ import pridemsg from './pridemsg.vue'
 import metropid from './metropid.vue'
 import vlinepid from './vlinepid.vue'
 import smartbus from './smartbus.vue'
+import clips from './clips.vue'
 
 
 export default defineComponent({
@@ -33,6 +34,7 @@ export default defineComponent({
     metropid,
     vlinepid,
     smartbus,
+    clips,
   },
 });
 </script>

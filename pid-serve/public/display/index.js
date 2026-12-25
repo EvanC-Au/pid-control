@@ -358,6 +358,102 @@ unload.smartbus = function (side) {
 };
 
 
+var clips_util = { sideA: {}, sideB: {} };
+
+async function clips_get(path) {
+    const res = await fetch(`/api/clips${path}`);
+    if (!res.ok) {
+        throw new Error(`Clip request failed: ${res.status}`);
+    }
+    return res.json();
+}
+
+// Play a clip once. Finishes early if stopped
+async function clips_play(util, canvas, clip) {
+    const { width, height, delays } = clip;
+    const dots = Uint8Array.from(atob(clip.dots), char => char.charCodeAt(0));
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(width, height);
+    const size = width * height;
+    let due = performance.now();
+
+    for (let frame = 0; frame < delays.length && !util.stopped; frame++) {
+        due += delays[frame];
+        if (due < performance.now() && frame < delays.length - 1) {
+            continue;   // Running late, so skip this one to catch up
+        }
+        for (let i = 0; i < size; i++) {
+            const bit = frame * size + i;
+            const value = dots[bit >> 3] & (0x80 >> (bit & 7)) ? 255 : 0;
+            image.data.set([value, value, value, 255], i * 4);
+        }
+        context.putImageData(image, 0, 0);
+        await new Promise(resolve => setTimeout(resolve, due - performance.now()));
+    }
+}
+
+async function clips_run(util, side, data) {
+    const element = document.getElementById(side);
+    let name = null;    // The clip that's playing
+    let ready = null;   // The next one, which loads while this one plays
+
+    // Asks again each time, so changes to the clips and their settings show up
+    const loadNext = async () => {
+        try {
+            const names = _.map(await clips_get(""), 'name');
+            const next = data.clip
+                ? _.find(names, item => item === data.clip)
+                : names[(names.indexOf(name) + 1) % names.length];
+            return next ? { name: next, clip: await clips_get(`/${encodeURIComponent(next)}/frames`) } : { none: true };
+        } catch (e) {
+            console.error("Failed to load clip:", e.message);
+            return null;
+        }
+    };
+
+    let playing = await loadNext();
+    while (!util.stopped) {
+        if (playing?.clip) {
+            let canvas = element.querySelector('canvas');
+            if (!canvas) {
+                canvas = document.createElement('canvas');
+                canvas.width = playing.clip.width;
+                canvas.height = playing.clip.height;
+                canvas.style.display = 'block';
+                element.replaceChildren(canvas);
+            }
+            name = playing.name;
+            ready = loadNext();
+            await clips_play(util, canvas, playing.clip);
+            // If the next one couldn't be loaded, play this one again
+            playing = await ready || playing;
+        } else {
+            if (playing?.none) {
+                const message = document.createElement('img');
+                message.src = getTextURL("No clips to play");
+                message.className = 'plainline';
+                element.replaceChildren(message);
+            }
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            if (!util.stopped) {
+                playing = await loadNext();
+            }
+        }
+    }
+}
+
+load.clips = function (side, data) {
+    const util = { stopped: false };
+    clips_util[side] = util;
+    document.getElementById(side).innerHTML = "";
+    clips_run(util, side, data);
+};
+
+unload.clips = function (side) {
+    clips_util[side].stopped = true;
+};
+
+
 // What each side is showing now
 var current = {
     sideA: { mode: 'ip' },

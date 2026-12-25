@@ -17,6 +17,7 @@ const prideMessages = require('./pride.json');
 const stationNameReplacements = require('./station-replacements.json');
 const { tidyVlineStops, isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
 const { layoutServices } = require('./smartbus.js');
+const clips = require('./clips.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -850,6 +851,37 @@ app.get('/api/ptv/nextdepartures/smartbus/:type/:stopid', (cReq, cRes) => {
         cRes.status(502).json({ error: "Failed to get next services" });
     });
 });
+
+
+// Run a clip request, and pass on errors that the user can fix
+async function handleClips(cRes, action) {
+    try {
+        cRes.json(await action() ?? "done");
+    } catch (e) {
+        if (e instanceof clips.ClipError) {
+            cRes.status(400).json({ error: e.message });
+        } else {
+            console.error(`pid-serve: Clip request failed: ${e.message}`);
+            cRes.status(500).json({ error: "Something went wrong with this clip" });
+        }
+    }
+}
+
+app.get('/api/clips', (cReq, cRes) => handleClips(cRes, () =>
+    clips.listClips().map(name => ({ name, settings: clips.getSettings(name) }))));
+
+// The frames to show. Uses the clip's saved settings, or the ones in the query to preview them
+app.get('/api/clips/:name/frames', (cReq, cRes) => handleClips(cRes, () =>
+    clips.getFrames(cReq.params.name, _.isEmpty(cReq.query) ? null : cReq.query)));
+
+app.put('/api/clips/:name/settings', (cReq, cRes) => handleClips(cRes, () =>
+    clips.setSettings(cReq.params.name, cReq.body)));
+
+app.put('/api/clips/:name', express.raw({ type: () => true, limit: '100mb' }), (cReq, cRes) => handleClips(cRes, () =>
+    clips.addClip(cReq.params.name, cReq.body)));
+
+app.delete('/api/clips/:name', (cReq, cRes) => handleClips(cRes, () =>
+    clips.deleteClip(cReq.params.name)));
 
 
 function updateState() {
