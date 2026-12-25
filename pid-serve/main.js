@@ -20,6 +20,7 @@ const { layoutServices } = require('./smartbus.js');
 const clips = require('./clips.js');
 const { createAirportFid } = require('./airport.js');
 const { createBrightness } = require('./brightness.js');
+const { createWifi, WifiError } = require('./wifi.js');
 var _ = require('lodash');
 const { kill } = require('process');
 const os = require('os');
@@ -44,6 +45,7 @@ const ptv = axios.create({
 
 const airportFid = createAirportFid({ apiKey: config.aeroapiKey });
 const brightness = createBrightness();
+const wifi = createWifi();
 
 var shuttingDown = false;
 
@@ -462,6 +464,26 @@ app.put('/api/brightness', (req, res) => {
     }
     res.json(brightness.get());
 });
+
+// Run a Wi-Fi request, and pass on errors that the user can fix
+async function handleWifi(cRes, action) {
+    try {
+        cRes.json(await action() ?? "done");
+    } catch (e) {
+        if (e instanceof WifiError) {
+            cRes.status(400).json({ error: e.message });
+        } else {
+            console.error(`pid-serve: Wi-Fi request failed: ${e.message}`);
+            cRes.status(500).json({ error: "Couldn't use the Pi's Wi-Fi settings" });
+        }
+    }
+}
+
+app.get('/api/wifi', (req, res) => handleWifi(res, () => wifi.getStatus({ scan: Boolean(req.query.scan) })));
+// These two start joining; the status says how it went
+app.post('/api/wifi/join', (req, res) => handleWifi(res, () => wifi.join(req.body)));
+app.post('/api/wifi/saved/:uuid/join', (req, res) => handleWifi(res, () => wifi.joinSaved(req.params.uuid)));
+app.delete('/api/wifi/saved/:uuid', (req, res) => handleWifi(res, () => wifi.forget(req.params.uuid)));
 
 app.get('/api/sys/reload', (req, res) => {
     killChromium();

@@ -1,6 +1,7 @@
 <script setup>
 import { provide, ref, inject, onMounted, watchEffect} from 'vue'
 import Brightness from './components/Brightness.vue'
+import Wifi from './components/Wifi.vue'
 import { defaults as _defaults, merge as _merge, pick as _pick } from 'lodash'
 
 const axios = inject('axios')  // inject axios
@@ -20,6 +21,7 @@ const state = ref({
   }
 });
 
+const wifiOpen = ref(false);
 const savePending = ref(false);
 const refreshPending = ref(false);
 
@@ -104,6 +106,9 @@ onMounted(() => {
           <v-icon>mdi-cog</v-icon>
           <v-menu activator="parent">
             <v-list>
+              <v-list-item @click="wifiOpen = true">
+                <v-list-item-title>Wi-Fi</v-list-item-title>
+              </v-list-item>
               <v-list-item>
                 <v-list-item-title @click="axios.get('/api/sys/reload')">Reload Display</v-list-item-title>
               </v-list-item>
@@ -119,6 +124,7 @@ onMounted(() => {
 
 
       </v-app-bar>
+      <Wifi v-model="wifiOpen" />
       <v-card>
         <v-tabs v-model="tab" bg-color="primary" fixed-tabs>
           <v-tab value="sidea" ref="tabA">Side A</v-tab>

@@ -81,7 +81,7 @@ To program the Teensy, open `pid-teensy` in [PlatformIO](https://platformio.org/
 ## Setting up and updating the Pi
 
 > [!WARNING]
-> The web interface has no login. Anyone on the same network can change the sign, or restart or shut down the Pi. Only use it on a network you trust, and never open it to the internet.
+> The web interface has no login. Anyone on the same network can change the sign and the Pi's Wi-Fi, or restart or shut down the Pi. Only use it on a network you trust, and never open it to the internet.
 
 You'll need:
 
@@ -103,6 +103,8 @@ bash ~/pid-control/update.sh
 ```
 
 It pulls the latest code, installs any changed dependencies, builds the UI, and restarts pid-serve if it's running as a service. The UI is then at `http://<IP address on the sign>`.
+
+To move the sign to another Wi-Fi network, connect it by Ethernet and choose Wi-Fi from the settings menu in the UI. This needs NetworkManager, which Raspberry Pi OS uses since Debian 12.
 
 ## Starting at boot
 
