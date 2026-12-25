@@ -45,11 +45,13 @@ function describePattern(departures, getName, via = "") {
         skipped: stop.skipped_stops || []
     }));
     const skipped = _.flatMap(legs, 'skipped');
-    const withVia = text => via ? `${text}\n${via}` : text;
+    // "Stops All Stations" fits on the sign, so the via gets its own screen. Anything longer is
+    // already scrolling, so the via follows straight on.
+    const withVia = (text, separator = " ") => via ? `${text}${separator}${via}` : text;
 
     if (skipped.length === 0) {
         // Nothing to say if the next stop is the last
-        return legs.length <= 1 ? "" : withVia("Stops All Stations");
+        return legs.length <= 1 ? "" : withVia("Stops All Stations", "\n");
     }
     if (skipped.length === 1 && legs.length > 1) {
         return withVia(`Stops all stations except ${getName(skipped[0])}`);
@@ -68,7 +70,7 @@ function describePattern(departures, getName, via = "") {
     }
 
     const headline = skipped.length <= LIMITED_EXPRESS_MAX ? "Limited Express" : "Express";
-    return `${withVia(headline)}\n${_.upperFirst(segments.join(", "))}`;
+    return withVia(`${headline}\n${_.upperFirst(segments.join(", "))}`);
 }
 
 module.exports = { isCityCircle, describeVia, describePattern };
