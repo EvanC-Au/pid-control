@@ -27,8 +27,7 @@
     {
         "id": "smartbus",
         "view": "smartbus",
-        "name": "Smartbus PID",
-        "unavailable": true
+        "name": "Smartbus PID"
     },
     {
         "id": "vlinepid",

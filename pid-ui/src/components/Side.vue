@@ -22,6 +22,7 @@ import freetext from './freetext.vue'
 import pridemsg from './pridemsg.vue'
 import metropid from './metropid.vue'
 import vlinepid from './vlinepid.vue'
+import smartbus from './smartbus.vue'
 
 
 export default defineComponent({
@@ -31,6 +32,7 @@ export default defineComponent({
     pridemsg,
     metropid,
     vlinepid,
+    smartbus,
   },
 });
 </script>

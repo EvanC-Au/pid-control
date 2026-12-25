@@ -49,3 +49,10 @@ body {
 .newscroll {
     position: relative;
 }
+
+.smartbus_line {
+    left: 0;
+    width: 120px;
+    height: 7px;
+    overflow: hidden;
+}

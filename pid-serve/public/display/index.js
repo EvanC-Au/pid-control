@@ -283,6 +283,81 @@ unload.metropid = function (side) {
 unload.vlinepid = unload.metropid;
 
 
+const smartbus_types = { 0: "train", 1: "tram", 2: "bus" };   // PTV's route types
+var smartbus_util = { sideA: {}, sideB: {} };
+
+function smartbus_draw(side) {
+    const { lines, stale, type } = smartbus_util[side];
+    const showing = _.isEmpty(lines)
+        ? [`No ${smartbus_types[type]} services at`, "this time"].map(text => [{ key: 'message', text, left: 0 }])
+        : lines;
+
+    document.querySelectorAll(`#${side} .smartbus_line`).forEach((line, i) => {
+        // When there hasn't been an update for a while the minutes aren't right any more, but leave the rest up
+        const pieces = _.reject(showing[i], piece => stale && piece.key === 'mins');
+        _.differenceBy([...line.children], pieces, piece => piece.key ?? piece.dataset.key).forEach(img => img.remove());
+        pieces.forEach(({ key, text, left }) => {
+            let img = line.querySelector(`[data-key="${key}"]`);
+            if (!img) {
+                img = document.createElement('img');
+                img.className = 'abs';
+                img.dataset.key = key;
+                line.append(img);
+            }
+            img.style.left = `${left}px`;
+            if (img.getAttribute('src') !== getTextURL(text)) {
+                img.src = getTextURL(text);
+            }
+        });
+    });
+}
+
+function smartbus_refresh(side) {
+    const util = smartbus_util[side];
+    fetch(util.path).then(async (res) => {
+        if (!res.ok) {
+            throw new Error(`Smartbus request failed: ${res.status}`);
+        }
+        const lines = await res.json();
+        if (smartbus_util[side] !== util) {
+            return; // The mode or stop was changed while we were waiting
+        }
+        clearTimeout(util.staleTimeout);
+        util.staleTimeout = setTimeout(() => {
+            util.stale = true;
+            smartbus_draw(side);
+        }, METROPID_STALE_MS);
+        util.stale = false;
+        util.lines = lines;
+        smartbus_draw(side);
+    }).catch((e) => {
+        // Leave the last services up; we'll try again at the next refresh
+        console.error("Failed to refresh services:", e.message);
+    });
+}
+
+load.smartbus = function (side, data) {
+    const util = {
+        type: data.stop?.type,
+        path: `/api/ptv/nextdepartures/smartbus/${data.stop?.type}/${data.stop?.id}?directions=${encodeURIComponent(data.directions || "")}`
+    };
+    smartbus_util[side] = util;
+    loadView('smartbus', side).then(() => {
+        if (smartbus_util[side] !== util) {
+            return; // The mode or stop was changed while we were waiting
+        }
+        smartbus_refresh(side);
+        util.interval = setInterval(smartbus_refresh, 20000, side);
+    });
+};
+
+unload.smartbus = function (side) {
+    clearInterval(smartbus_util[side].interval);
+    clearTimeout(smartbus_util[side].staleTimeout);
+    smartbus_util[side] = {};
+};
+
+
 // What each side is showing now
 var current = {
     sideA: { mode: 'ip' },

@@ -16,6 +16,7 @@ const modes = require('./modes.json');
 const prideMessages = require('./pride.json');
 const stationNameReplacements = require('./station-replacements.json');
 const { tidyVlineStops, isCityCircle, describeVia, describePattern } = require('./stopping-pattern.js');
+const { layoutServices } = require('./smartbus.js');
 var _ = require('lodash');
 const { kill } = require('process');
 var ip = require('ip');
@@ -455,6 +456,80 @@ function getStopName(stop, pattern) {
     return name.trim().replace(/( Railway)? Station$/i, "");
 }
 
+// Get something from PTV that doesn't include live times, e.g. stopping patterns or V/Line's timetables.
+// Some of these are large and slow, so keep them for a while instead of asking again at every refresh
+const PTV_CACHE_MS = 5 * 60 * 1000;
+const ptvCache = new Map();
+
+async function getCachedData(url) {
+    const now = Date.now();
+    ptvCache.forEach((entry, key) => {
+        if (now - entry.time > PTV_CACHE_MS) {
+            ptvCache.delete(key);
+        }
+    });
+    if (!ptvCache.has(url)) {
+        ptvCache.set(url, { time: now, data: (await ptv.get(url)).data });
+    }
+    return ptvCache.get(url).data;
+}
+
+// Where a Metro train is shown as going, and its stopping pattern from this station onwards
+async function getMetroTrain(dep) {
+    const run = (await getCachedData(`runs/${dep.run_ref}?expand=All`)).runs[0];
+
+    let destination;
+    let dest = run.destination_name.trim().toUpperCase();   // PTV can include a trailing space
+
+    // Get the stopping pattern, sort it, then filter it down to only include remaining stops
+    const pattern = { ...await getCachedData(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`) };
+    pattern.departures = _.sortBy(pattern.departures, 'departure_sequence');
+    const cityCircle = isCityCircle(pattern.departures, ptvstatic_keyMetroStations);
+    // Some trains stop at the same station twice, so match the time as well
+    let startIndex = _.findIndex(pattern.departures, _.pick(dep, ['stop_id', 'scheduled_departure_utc']));
+    if (startIndex < 0) {
+        startIndex = _.findIndex(pattern.departures, { 'stop_id': dep.stop_id });
+    }
+    if (startIndex >= 0) {
+        pattern.departures = pattern.departures.slice(startIndex);
+    }
+
+    const { sss, fgs, mce, par } = ptvstatic_keyMetroStations;
+    const atLoopStation = _.includes([sss, fgs, mce, par], dep.stop_id);
+
+    switch (dest) {
+        case "PARLIAMENT":
+        case "FLAGSTAFF":
+            // If the run is yet to go via FSS, should show "FLINDERS ST"
+            if (_.some(_.tail(pattern.departures), { "stop_id": ptvstatic_keyMetroStations.fss })) {
+                destination = "FLINDERS ST"
+            } else {
+                destination = dest;
+            }
+            break;
+        case "FLINDERS STREET":
+        case "SOUTHERN CROSS":
+            // If the run includes a stop at MCE, should show "CITY LOOP",
+            // except that the loop stations themselves show "FLINDERS ST"
+            if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.mce })
+                && !(dest === "FLINDERS STREET" && atLoopStation)) {
+                destination = "CITY LOOP"
+            } else {
+                destination = dest;
+            }
+            break;
+        default:
+            destination = dest;
+    }
+
+    // City Circle (CCL) trains only show as that at FSS itself, then "FLINDERS ST" around the loop
+    if (cityCircle) {
+        destination = dep.stop_id === ptvstatic_keyMetroStations.fss ? "CITY CIRCLE" : "FLINDERS ST";
+    }
+
+    return { destination, pattern };
+}
+
 app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
 
     async function getDeparture() {
@@ -518,57 +593,9 @@ app.get('/api/ptv/nextdeparture/metro/:stopid/:filter', (cReq, cRes) => {
             dep = false;
         } else {
 
-            const run = (await ptv.get(`runs/${dep.run_ref}?expand=All`)).data.runs[0];
+            const { destination, pattern } = await getMetroTrain(dep);
 
-            let dest = run.destination_name.trim().toUpperCase();   // PTV can include a trailing space
-
-            // Get the stopping pattern, sort it, then filter it down to only include remaining stops
-            const pattern = (await ptv.get(`pattern/run/${dep.run_ref}/route_type/0?include_skipped_stops=true&expand=Stop`)).data;
-            pattern.departures = _.sortBy(pattern.departures, 'departure_sequence');
-            const cityCircle = isCityCircle(pattern.departures, ptvstatic_keyMetroStations);
-            // Some trains stop at the same station twice, so match the time as well
-            let startIndex = _.findIndex(pattern.departures, _.pick(dep, ['stop_id', 'scheduled_departure_utc']));
-            if (startIndex < 0) {
-                startIndex = _.findIndex(pattern.departures, { 'stop_id': dep.stop_id });
-            }
-            if (startIndex >= 0) {
-                pattern.departures = pattern.departures.slice(startIndex);
-            }
-
-            const { sss, fgs, mce, par } = ptvstatic_keyMetroStations;
-            const atLoopStation = _.includes([sss, fgs, mce, par], dep.stop_id);
-
-            switch (dest) {
-                case "PARLIAMENT":
-                case "FLAGSTAFF":
-                    // If the run is yet to go via FSS, should show "FLINDERS ST"
-                    if (_.some(_.tail(pattern.departures), { "stop_id": ptvstatic_keyMetroStations.fss })) {
-                        dep.disp_destination = "FLINDERS ST"
-                    } else {
-                        dep.disp_destination = dest;
-                    }
-                    break;
-                case "FLINDERS STREET":
-                case "SOUTHERN CROSS":
-                    // If the run includes a stop at MCE, should show "CITY LOOP",
-                    // except that the loop stations themselves show "FLINDERS ST"
-                    if (_.some(pattern.departures, { "stop_id": ptvstatic_keyMetroStations.mce })
-                        && !(dest === "FLINDERS STREET" && atLoopStation)) {
-                        dep.disp_destination = "CITY LOOP"
-                    } else {
-                        dep.disp_destination = dest;
-                    }
-                    break;
-                default:
-                    dep.disp_destination = dest;
-            }
-
-            // City Circle (CCL) trains only show as that at FSS itself, then "FLINDERS ST" around the loop
-            if (cityCircle) {
-                dep.disp_destination = dep.stop_id === ptvstatic_keyMetroStations.fss ? "CITY CIRCLE" : "FLINDERS ST";
-            }
-
-            dep.disp_destination = stationNameReplacements[dep.disp_destination] || dep.disp_destination;
+            dep.disp_destination = stationNameReplacements[destination] || destination;
             dep.disp_scheduled = date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm')
             dep.disp_ttd = dep.ttd <= 0 ? "NOW" : dep.ttd;
 
@@ -599,24 +626,6 @@ app.get('/api/ptv/stations/vline', (cReq, cRes) => {
 });
 
 
-// PTV only has scheduled times for V/Line, and some of its responses are large and slow,
-// so keep them for a while instead of asking again at every refresh
-const VLINE_CACHE_MS = 5 * 60 * 1000;
-const vlineCache = new Map();
-
-async function getVlineData(url) {
-    const now = Date.now();
-    vlineCache.forEach((entry, key) => {
-        if (now - entry.time > VLINE_CACHE_MS) {
-            vlineCache.delete(key);
-        }
-    });
-    if (!vlineCache.has(url)) {
-        vlineCache.set(url, { time: now, data: (await ptv.get(url)).data });
-    }
-    return vlineCache.get(url).data;
-}
-
 const VLINE_LOOKAHEAD_MS = 6 * 60 * 60 * 1000;
 const VLINE_DIRECTION_UP = 1;   // Towards Melbourne, on every route that goes there. Down has a different ID for each route
 
@@ -631,7 +640,7 @@ app.get('/api/ptv/nextdeparture/vline/:stopid/:filter', (cReq, cRes) => {
             throw new Error("no station selected");
         }
 
-        const ptvdata = await getVlineData(`departures/route_type/3/stop/${stopId}?look_backwards=false&max_results=10`);
+        const ptvdata = await getCachedData(`departures/route_type/3/stop/${stopId}?look_backwards=false&max_results=10`);
         const getTTD = dep => Math.round((Date.parse(dep.scheduled_departure_utc) - Date.now()) / 60000);
 
         const times = _(ptvdata.departures)
@@ -647,7 +656,7 @@ app.get('/api/ptv/nextdeparture/vline/:stopid/:filter', (cReq, cRes) => {
         for (const deps of times) {
             const trains = await Promise.all(deps.map(async dep => {
                 // Run numbers are reused on other days, so PTV needs the time too
-                const pattern = await getVlineData(`pattern/run/${dep.run_ref}/route_type/3?include_skipped_stops=true&expand=Stop&date_utc=${dep.scheduled_departure_utc}`);
+                const pattern = await getCachedData(`pattern/run/${dep.run_ref}/route_type/3?include_skipped_stops=true&expand=Stop&date_utc=${dep.scheduled_departure_utc}`);
                 const all = _.sortBy(pattern.departures, 'departure_sequence');
                 const startIndex = _.findIndex(all, _.pick(dep, ['stop_id', 'scheduled_departure_utc']));
                 return { pattern, stops: startIndex < 0 ? [] : tidyVlineStops(all.slice(startIndex), pattern.stops) };
@@ -680,6 +689,166 @@ app.get('/api/ptv/nextdeparture/vline/:stopid/:filter', (cReq, cRes) => {
         console.error(`pid-serve: Failed to get next V/Line departure: ${e.message}`);
         cRes.status(502).json({ error: "Failed to get next departure" });
     })
+});
+
+
+const SMARTBUS_TYPES = { 0: "train", 1: "tram", 2: "bus" };   // PTV's route types
+const SMARTBUS_MAX_MINS = 99;
+const SMARTBUS_LINES = 2;
+
+const isPTVNotFound = e => e.response?.status === 400 || e.response?.status === 404;
+
+// Search for train stations, tram stops and bus stops, by name or PTV stop ID
+app.get('/api/ptv/stops/search', (cReq, cRes) => {
+
+    async function search() {
+        // PTV doesn't accept "/" or "&", which are in some stop names. Search for what's before them
+        const query = String(cReq.query.q || "").split(/[/&]/)[0].replace(/[^\w\s'#.()-]/g, " ").trim();
+        let stops = [];
+        if (/^\d+$/.test(query)) {
+            // An ID can be used by more than one type of stop
+            stops = _.compact(await Promise.all(_.keys(SMARTBUS_TYPES).map(async type => {
+                try {
+                    return (await getCachedData(`stops/${query}/route_type/${type}`)).stop;
+                } catch (e) {
+                    if (isPTVNotFound(e)) {
+                        return null;
+                    }
+                    throw e;
+                }
+            })));
+        } else if (query.length >= 3) {   // PTV needs at least 3 characters
+            stops = (await getCachedData(`search/${encodeURIComponent(query)}?route_types=0&route_types=1&route_types=2&include_outlets=false`)).stops;
+        }
+
+        return stops.slice(0, 100).map(stop => {
+            const type = SMARTBUS_TYPES[stop.route_type];
+            const name = stop.stop_name.trim();
+            const suburb = stop.stop_suburb ? `, ${stop.stop_suburb}` : "";
+            return {
+                type: stop.route_type,
+                id: stop.stop_id,
+                name: type === "train" ? name : `${name}${suburb} (${type} stop ${stop.stop_id})`
+            };
+        });
+    }
+
+    search().then(stops => {
+        cRes.json(stops);
+    }).catch(e => {
+        console.error(`pid-serve: Stop search failed: ${e.message}`);
+        cRes.status(502).json({ error: "Stop search failed" });
+    });
+});
+
+// Identifies a direction at a stop. Trains use the direction alone, so that "City" covers every line
+const getDirectionKey = (type, route, directionId) => `${type === 0 ? "" : route?.route_number}:${directionId}`;
+
+// PTV also has routes such as "811-812 combined", which repeat the services of the separate routes
+const isCombinedRoute = route => /combined/i.test(route?.route_number);
+
+// The directions that can be chosen for a stop
+app.get('/api/ptv/stops/:type/:stopid/directions', (cReq, cRes) => {
+
+    async function getDirections() {
+        const type = Number(cReq.params.type);
+        const stopId = Number(cReq.params.stopid);
+        const { routes } = (await getCachedData(`stops/${stopId}/route_type/${type}`)).stop;
+        const directions = _.flatten(await Promise.all(_.reject(routes, isCombinedRoute).map(async route =>
+            (await getCachedData(`directions/route/${route.route_id}`)).directions
+                .filter(direction => direction.route_type === type)
+                .map(direction => ({
+                    key: getDirectionKey(type, route, direction.direction_id),
+                    name: (route.route_number ? `${route.route_number} to ` : "") + direction.direction_name.trim()
+                })))));
+        let available = _.uniqBy(directions, 'key');
+
+        // Most bus and tram stops are only served in one direction, so leave out the others
+        if (type !== 0) {
+            const next = await getCachedData(`departures/route_type/${type}/stop/${stopId}?look_backwards=false&max_results=1&expand=Route`);
+            const served = next.departures.map(dep => getDirectionKey(type, next.routes[dep.route_id], dep.direction_id));
+            if (served.length > 0) {
+                available = available.filter(direction => served.includes(direction.key));
+            }
+        }
+        return available.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    }
+
+    getDirections().then(directions => {
+        cRes.json(directions);
+    }).catch(e => {
+        console.error(`pid-serve: Failed to get directions: ${e.message}`);
+        cRes.status(502).json({ error: "Failed to get directions" });
+    });
+});
+
+// The next two services from a stop, laid out for the sign. ?directions= is a comma-separated list of direction keys, or empty for all
+app.get('/api/ptv/nextdepartures/smartbus/:type/:stopid', (cReq, cRes) => {
+
+    async function getServices() {
+        const type = Number(cReq.params.type);
+        const stopId = Number(cReq.params.stopid);
+        if (!SMARTBUS_TYPES[type] || !stopId) {
+            throw new Error("no stop selected");
+        }
+        const directions = _.compact(String(cReq.query.directions || "").split(","));
+
+        const ptvdata = (await ptv.get(`departures/route_type/${type}/stop/${stopId}?look_backwards=false&max_results=10&expand=Run&expand=Route`)).data;
+        const departures = _(ptvdata.departures)
+            .map(dep => {
+                // Live time if there is one. For trains, the proxy has already worked out the minutes
+                const due = Date.parse(dep.estimated_departure_utc || dep.scheduled_departure_utc);
+                return { ...dep, ttd: dep.ttd ?? Math.round((due - Date.now()) / 60000) };
+            })
+            .filter(dep => dep.ttd >= 0 && dep.ttd <= SMARTBUS_MAX_MINS)
+            .filter(dep => !/DOO/.test(dep.flags))   // Only drops off here
+            .filter(dep => !isCombinedRoute(ptvdata.routes[dep.route_id]))
+            .filter(dep => ptvdata.runs[dep.run_ref]?.status !== "cancelled")
+            .filter(dep => directions.length === 0
+                || directions.includes(getDirectionKey(type, ptvdata.routes[dep.route_id], dep.direction_id)))
+            .sortBy(['ttd', 'scheduled_departure_utc'])
+            .value();
+
+        const services = [];
+        for (const dep of departures) {
+            const run = ptvdata.runs[dep.run_ref];
+            const service = {
+                time: date_fns_tz.formatInTimeZone(dep.scheduled_departure_utc, 'Australia/Melbourne', 'h:mm'),
+                mins: dep.ttd === 0 ? "NOW" : dep.ttd
+            };
+
+            if (type === 0) {
+                const { destination, pattern } = await getMetroTrain(dep);
+                if (pattern.departures.length < 2) {
+                    continue;   // Ends here
+                }
+                service.destination = _.startCase(_.toLower(destination));
+                service.platform = dep.platform_number;
+                // One skipped station isn't enough to be an express, the same as on the Metro PID
+                service.express = _.sumBy(_.initial(pattern.departures), stop => stop.skipped_stops?.length || 0) > 1;
+            } else {
+                if (!run || run.final_stop_id === stopId) {
+                    continue;   // Ends here
+                }
+                service.destination = run.destination_name;
+                service.route = (ptvdata.routes[dep.route_id]?.route_number || "").split("-")[0];   // Some are like "600-601-602"
+                service.accessible = /WCA/.test(dep.flags);
+            }
+
+            services.push(service);
+            if (services.length === SMARTBUS_LINES) {
+                break;
+            }
+        }
+        return layoutServices(services);
+    }
+
+    getServices().then(services => {
+        cRes.json(services);
+    }).catch(e => {
+        console.error(`pid-serve: Failed to get next services: ${e.message}`);
+        cRes.status(502).json({ error: "Failed to get next services" });
+    });
 });
 
 

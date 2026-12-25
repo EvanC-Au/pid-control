@@ -4,6 +4,18 @@
     "description": "7x5 numbers, 7x5 upper case \nand variable-width lower case letters",
     "isFixedWidth": false,
     "glyphs": {
+        "♿": {
+            "offset": 0,
+            "pixels": [
+                [0,0,1,0,0,0,0],
+                [0,0,1,0,0,0,0],
+                [0,0,1,1,1,0,0],
+                [0,1,1,0,0,0,0],
+                [1,0,0,1,1,0,0],
+                [1,0,0,0,1,1,0],
+                [0,1,1,1,0,0,1]
+            ]
+        },
         "A": {
             "offset": 0,
             "pixels": [
