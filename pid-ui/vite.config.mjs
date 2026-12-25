@@ -49,6 +49,9 @@ export default defineConfig({
       '/api': {
         target: 'http://pid.localdomain',
       },
+      '/text': {
+        target: 'http://pid.localdomain',
+      },
       '/api/state': {
         target: 'ws://pid.localdomain',
         ws: true,

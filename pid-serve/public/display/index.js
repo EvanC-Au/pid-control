@@ -1,5 +1,5 @@
 function getTextURL(text) {
-    return `/text/${encodeURI(text)}`;
+    return `/text/${encodeURIComponent(text)}`;
 }
 
 function getBlankURL() {
@@ -18,10 +18,10 @@ async function loadView(view, side) {
     document.getElementById(side).innerHTML = text;
 }
 
-async function getIP() {
+async function getIPs() {
     const res = await fetch('/api/data/ip');
-    const ip = await res.json();
-    return ip;
+    const addresses = await res.json();
+    return addresses;
 }
 
 async function getPride() {
@@ -117,25 +117,50 @@ unload.freetext = function (side) {
     _.forEach(text_util[side].elem, stopDescScroll);
 };
 
-load.ip = function (side, data) {
-    return loadView('plaintext', side).then(() => {
-        text_util[side].elem.line1 = document.querySelector(`#${side} img.line1`)
-        text_util[side].elem.line1.src = getTextURL("IP Address");
-        text_util[side].elem.line2 = document.querySelector(`#${side} img.line2`)
-        text_util[side].elem.line2.src = getTextURL(" ");
+const IP_PAGE_MS = 4000;
+var ip_util = { sideA: {}, sideB: {} };
 
-        const line2 = text_util[side].elem.line2;
-        const showIP = () => getIP().then((ip) => {
-            line2.src = getTextURL(ip || "No network");
-            if (!ip && line2.isConnected) {
-                setTimeout(showIP, 1000);   // Keep checking for as long as this is on the display
-            }
-        });
-        return showIP();
+// Shows each address in turn. Asks again each time, so changes to the network show up
+async function ip_show(util, line1, line2, index) {
+    let addresses = null;
+    try {
+        addresses = await getIPs();
+    } catch (e) {
+        console.error("Failed to get IP addresses:", e.message);
+    }
+    if (util.stopped) {
+        return;
+    }
+    if (addresses) {
+        const showing = addresses[index % addresses.length];
+        const title = getTextURL(addresses.length > 1 ? `IP Address (${showing.name})` : "IP Address");
+        const address = getTextURL(showing?.address ?? "No network");
+        if (line1.getAttribute('src') !== title) {
+            line1.src = title;
+        }
+        if (line2.getAttribute('src') !== address) {
+            line2.src = address;
+        }
+    }
+    util.timeout = setTimeout(ip_show, addresses?.length ? IP_PAGE_MS : 1000, util, line1, line2, index + 1);
+}
+
+load.ip = function (side, data) {
+    const util = { stopped: false };
+    ip_util[side] = util;
+    return loadView('plaintext', side).then(() => {
+        const line1 = document.querySelector(`#${side} img.line1`);
+        const line2 = document.querySelector(`#${side} img.line2`);
+        line1.src = getTextURL("IP Address");
+        line2.src = getTextURL(" ");
+        return ip_show(util, line1, line2, 0);
     });
 };
 
-unload.ip = function (side) { };
+unload.ip = function (side) {
+    ip_util[side].stopped = true;
+    clearTimeout(ip_util[side].timeout);
+};
 
 load.pridemsg = function (side, data) {
     loadView('plaintext', side).then(() => {

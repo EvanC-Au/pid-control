@@ -22,7 +22,7 @@ const { createAirportFid } = require('./airport.js');
 const { createBrightness } = require('./brightness.js');
 var _ = require('lodash');
 const { kill } = require('process');
-var ip = require('ip');
+const os = require('os');
 const date_fns = require('date-fns');
 const date_fns_tz = require('date-fns-tz');
 
@@ -301,14 +301,27 @@ const NETWORK_WAIT_MS = 45000;
 var startupDone = false;
 var startupTimer = null;
 
-// The IP address to show, or null if there's no network
-function getNetworkAddress() {
-    const address = ip.address();
-    return /^(127|169\.254)\./.test(address) ? null : address;
+const CONNECTION_NAMES = [
+    [/^(eth|en)/i, "Ethernet"],
+    [/^(wl|wi-?fi)/i, "Wi-Fi"],
+    [/^(tun|wg|tailscale)/i, "VPN"],
+];
+
+// The IP addresses to show: { name, address } for each connection. Empty if there's no network
+function getNetworkAddresses() {
+    const addresses = _.flatMap(os.networkInterfaces(), (entries, id) => entries
+        .filter(({ family, internal, address }) => family === 'IPv4' && !internal && !address.startsWith("169.254."))
+        .map(({ address }) => ({ id, address })));
+
+    return _(addresses)
+        .reject(({ id }) => /^(docker|veth|br-|virbr)/.test(id))    // Only used inside the Pi
+        .map(({ id, address }) => ({ name: _.find(CONNECTION_NAMES, ([pattern]) => pattern.test(id))?.[1] ?? id, address }))
+        .sortBy('name')
+        .value();
 }
 
 function holdStartupIP(waitedMs = 0) {
-    if (!getNetworkAddress() && waitedMs < NETWORK_WAIT_MS) {
+    if (!getNetworkAddresses().length && waitedMs < NETWORK_WAIT_MS) {
         startupTimer = setTimeout(holdStartupIP, 1000, waitedMs + 1000);
     } else {
         startupTimer = setTimeout(updateState, STARTUP_IP_MS);
@@ -324,10 +337,24 @@ app.ws('/api/state', function (ws, req) {
 });
 var stateWSServ = expressWs.getWss('/wsstate');
 
+// Phones and computers often type these, but the font only has the plain versions
+const PLAIN_CHARACTERS = [
+    [/[‘’‛′]/g, "'"],
+    [/[“”„″]/g, '"'],
+    [/[‐‑‒–—―−]/g, "-"],
+    [/…/g, "..."],
+    [/\s*\t\s*|\u00a0/g, " "],
+    [/[\u0300-\u036f]/g, ""],     // Accents, after normalize has split them from their letters
+];
+
+function toPlainText(text) {
+    return PLAIN_CHARACTERS.reduce((result, [from, to]) => result.replace(from, to), text.normalize('NFD'));
+}
+
 app.get('/text/*', (req, res) => {
     let text = [" "];
     if (req.params[0] != "" && req.params[0] != undefined) {
-        text = req.params[0].split('\n')
+        text = toPlainText(req.params[0]).split('\n')
     }
 
     res.set('Content-Type', 'image/x-png')
@@ -412,7 +439,7 @@ app.get('/api/modes', (req, res) => { res.json(modes) });
 app.get('/api/pride', (req, res) => { res.json(prideMessages) });
 app.get('/api/state', (req, res) => { res.json(state) });
 
-app.get('/api/data/ip', (req, res) => { res.json(getNetworkAddress()) });
+app.get('/api/data/ip', (req, res) => { res.json(getNetworkAddresses()) });
 
 app.put('/api/state', (req, res) => {
     let newState = { ...state, ...req.body };
