@@ -2,8 +2,64 @@
 
 Fully custom controller for late 1990s to late 2010s era Melbourne railway station Passenger Information Displays. Suitable for PIDs missing their original controller, or as a drop-in replacement.
 
-Hardware files coming soon!
+## What it can show
 
+- **Metro Platform PID**, **V/Line PID** and **Smartbus PID**: the next departures from any station or stop, with live times where PTV has them
+- **Airport FID**: the next flights from an airport
+- **Video Clips**: animated GIFs, converted to on/off dots
+- **Free Text**, **PRIDE messages**, the Pi's **IP address**, or nothing
+
+The two sides can show the same thing or be set separately.
+
+## Hardware
+
+The sign has two sides, each with 120 x 14 LEDs that are either on or off. The original controller is replaced by:
+
+- A **Raspberry Pi 4 Model B**, running 64-bit Raspberry Pi OS with an X11 desktop and Chromium. Tested on Debian 12
+- A **Teensy 4.1**, which drives the sign's LED driver boards
+
+### Circuit Design
+The ***hardware*** folder contains files for the board I had made to mount everything on. 
+
+TI SN74AHCT125N buffer ICs are used to level shift from the Teensy's 3.3V logic to 5V, and provide a suitable amount of drive power for the hungrier ICs on the LED boards.
+
+The footprints for the power connectors will take both Molex connectors as used in the PIDs originally, simpler screw terminals, or wires can be directly soldered.
+
+The EasyEDA project file is included - this will suit EasyEDA Pro and can easily be imported into KiCad if that's your preferred platform. Gerber files are also included but I take no responsibility if they don't come out right.
+
+### Operation
+
+The Pi sends about 33 frames a second to the Teensy over a serial link at 1,000,000 baud, from `/dev/ttyAMA3` to `Serial2` on the Teensy. Each frame is 420 bytes, one bit for each LED. The Teensy lights one row in seven at a time, for 200 µs each.
+
+| Raspberry Pi | Teensy 4.1 |
+|---|---|
+| GPIO 4 (physical pin 7), `TXD3` | Pin 7, `RX2` |
+| GPIO 12 (physical pin 32), `TXD5` | Pin 28, `RX7` |
+| Any ground pin | `GND` |
+
+The second one, `/dev/ttyAMA5` to `Serial7`, is for setting the brightness.
+
+To turn on both serial ports, add this to `/boot/firmware/config.txt` on the Pi, then restart it:
+
+```ini
+dtoverlay=uart3
+dtoverlay=uart5
+```
+
+The Teensy connects to the sign's original LED driver boards like this:
+
+| Teensy pin | Signal |
+|---|---|
+| 23 | Row data clock |
+| 22 | Row data strobe (latch) |
+| 21, 20 | Row data for side A, top and bottom lines |
+| 19, 18 | Row data for side B, top and bottom lines |
+| 17, 16, 15 | Row select, bits 0 to 2 |
+| 14 | LED enable (active low). PWM sets the brightness |
+
+To program the Teensy, open `pid-teensy` in [PlatformIO](https://platformio.org/) and upload it.
+
+### Hardware flowchart
 ```mermaid
 ---
 config:
@@ -33,52 +89,6 @@ flowchart TB
     n7@{ shape: rect}
     n8@{ shape: hex}
 ```
-
-## What it can show
-
-- **Metro Platform PID**, **V/Line PID** and **Smartbus PID**: the next departures from any station or stop, with live times where PTV has them
-- **Airport FID**: the next flights from an airport
-- **Video Clips**: animated GIFs, converted to on/off dots
-- **Free Text**, **PRIDE messages**, the Pi's **IP address**, or nothing
-
-The two sides can show the same thing or be set separately.
-
-## Hardware
-
-The sign has two sides, each with 120 x 14 LEDs that are either on or off. The original controller is replaced by:
-
-- A **Raspberry Pi 4 Model B**, running 64-bit Raspberry Pi OS with an X11 desktop and Chromium. Tested on Debian 12
-- A **Teensy 4.1**, which drives the sign's LED driver boards
-
-The Pi sends about 33 frames a second to the Teensy over a serial link at 1,000,000 baud, from `/dev/ttyAMA3` to `Serial2` on the Teensy. Each frame is 420 bytes, one bit for each LED. The Teensy lights one row in seven at a time, for 200 µs each.
-
-| Raspberry Pi | Teensy 4.1 |
-|---|---|
-| GPIO 4 (physical pin 7), `TXD3` | Pin 7, `RX2` |
-| GPIO 12 (physical pin 32), `TXD5` | Pin 28, `RX7` |
-| Any ground pin | `GND` |
-
-The second one, `/dev/ttyAMA5` to `Serial7`, is for setting the brightness.
-
-To turn on both serial ports, add this to `/boot/firmware/config.txt` on the Pi, then restart it:
-
-```ini
-dtoverlay=uart3
-dtoverlay=uart5
-```
-
-The Teensy connects to the sign's driver boards like this:
-
-| Teensy pin | Signal |
-|---|---|
-| 23 | Row data clock |
-| 22 | Row data strobe (latch) |
-| 21, 20 | Row data for side A, top and bottom lines |
-| 19, 18 | Row data for side B, top and bottom lines |
-| 17, 16, 15 | Row select, bits 0 to 2 |
-| 14 | LED enable (active low). PWM sets the brightness |
-
-To program the Teensy, open `pid-teensy` in [PlatformIO](https://platformio.org/) and upload it.
 
 ## Setting up and updating the Pi
 
