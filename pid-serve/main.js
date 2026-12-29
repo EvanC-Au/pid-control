@@ -105,7 +105,7 @@ app.listen(port, () => {
 const cmdPidOutput = '../pid-output/output';
 const cmdChromium = 'chromium-browser';
 const optChromium = ['--kiosk',
-    '--disable=gpu',
+    '--disable-gpu',
     '--display=:0',
     '--enable-logging=stderr',
     `http://localhost:${port}/display/`]
