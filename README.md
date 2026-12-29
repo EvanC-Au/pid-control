@@ -1,6 +1,8 @@
-**PID Controller**
+# PID Controller
 
-*Custom controller for late 1990s to late 2010s era Melbourne railway station Passenger Information Displays.*
+Fully custom controller for late 1990s to late 2010s era Melbourne railway station Passenger Information Displays. Suitable for PIDs missing their original controller, or as a drop-in replacement.
+
+Hardware files coming soon!
 
 ```mermaid
 ---
